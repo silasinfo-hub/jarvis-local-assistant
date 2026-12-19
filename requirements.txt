@@ -3,3 +3,4 @@ pyttsx3>=2.98
 PyYAML>=6.0.2
 python-dotenv>=1.0.1
 psutil>=6.1.0
+PyAudio>=0.2.14
