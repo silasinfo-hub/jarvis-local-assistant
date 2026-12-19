@@ -1,0 +1,15 @@
+apps:
+  navegador:
+    linux: ["xdg-open", "https://www.google.com"]
+    windows: ["cmd", "/c", "start", "https://www.google.com"]
+  terminal:
+    linux: ["gnome-terminal"]
+    windows: ["cmd", "/c", "start", "powershell"]
+  vscode:
+    linux: ["code"]
+    windows: ["cmd", "/c", "code"]
+
+scripts:
+  limpeza:
+    linux: ["bash", "./scripts/cleanup.sh"]
+    windows: ["powershell", "-File", ".\\scripts\\cleanup.ps1"]
