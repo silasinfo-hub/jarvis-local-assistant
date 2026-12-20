@@ -80,3 +80,79 @@ jarvis-local-assistant/
 ├── .env.example               # Modelo de variáveis de ambiente
 └── README.md
 ```
+
+---
+## 🎙️ Comandos Suportados
+
+Diga a wake word (padrão: **jarvis**) seguida do comando, em português:
+
+| Comando | Ação |
+| :--- | :--- |
+| "jarvis, status do sistema" | Informa uso de CPU, memória e disco |
+| "jarvis, qual é o IP" | Informa o endereço IP local |
+| "jarvis, abrir navegador" | Abre a aplicação cadastrada na allowlist |
+| "jarvis, abrir terminal" | Abre o terminal configurado |
+| "jarvis, abrir vscode" | Abre o Visual Studio Code |
+| "jarvis, rodar limpeza" | Executa o script autorizado `limpeza` |
+| "jarvis, parar escuta" | Encerra o assistente |
+
+Aplicações e scripts permitidos ficam em `config/commands.yaml`
+(use `config/commands.example.yaml` como modelo). Nada fora dessa lista
+é executado.
+
+---
+
+## 🧰 Stack Tecnológica
+
+- **Linguagem:** Python 3.11+
+- **Speech-to-Text:** SpeechRecognition com PyAudio para captura do microfone
+- **Text-to-Speech:** pyttsx3 (motor local, offline)
+- **Configuração:** PyYAML e python-dotenv
+- **Diagnóstico:** psutil
+- **Sistemas:** Linux (Ubuntu) e Windows
+
+---
+
+## 🚀 Setup Local
+
+Pré-requisitos: Python 3.11+ e um microfone. No Linux, o PyAudio pode
+exigir as bibliotecas de áudio do sistema (ex.: `portaudio19-dev` no
+Ubuntu/Debian).
+
+```bash
+git clone https://github.com/silasinfo-hub/jarvis-local-assistant.git
+cd jarvis-local-assistant
+python -m venv .venv
+source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env
+cp config/commands.example.yaml config/commands.yaml
+python main.py
+```
+
+---
+
+## 🔐 Variáveis de Ambiente
+
+Copie `.env.example` para `.env` e ajuste os valores:
+
+| Variável | Descrição |
+| :--- | :--- |
+| `WAKE_WORD` | Palavra de ativação (padrão `jarvis`) |
+| `LANGUAGE` | Idioma da transcrição (padrão `pt-BR`) |
+| `TTS_RATE` | Velocidade da voz de resposta |
+| `COMMANDS_FILE` | Caminho do arquivo de comandos permitidos |
+| `DEBUG` | Exibe mensagens de depuração no terminal |
+
+---
+
+## 🗺️ Roadmap
+
+- [ ] Integração opcional com LLM local (Ollama)
+- [ ] Interface tray / overlay minimalista com indicador de escuta
+
+---
+
+## 📄 Licença
+
+Este projeto está sob a licença MIT. Veja o arquivo [LICENSE](LICENSE).
