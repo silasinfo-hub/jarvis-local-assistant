@@ -1,5 +1,6 @@
 from core.config import load_settings, load_commands
 from core.listener import listen_command
+from core.memory import JarvisMemory
 from core.router import route_command
 from core.speaker import Speaker
 
@@ -7,9 +8,16 @@ from core.speaker import Speaker
 def main():
     settings = load_settings()
     commands = load_commands(settings.commands_file)
-    speaker = Speaker(rate=settings.tts_rate)
+    memory = JarvisMemory(settings.memory_db)
+    speaker = Speaker(
+        rate=settings.tts_rate,
+        style=settings.voice_style,
+        pitch=settings.voice_pitch,
+        voice_name=settings.voice_name,
+        language=settings.language,
+    )
 
-    speaker.say("Assistente local iniciado. Estou pronto.")
+    speaker.say("Pois não, senhor. Assistente local iniciado e às suas ordens.")
     print(f"[INFO] Wake word: '{settings.wake_word}' | Idioma: {settings.language}")
 
     while True:
@@ -23,10 +31,10 @@ def main():
 
         cleaned = lowered.replace(settings.wake_word, "").strip()
         if cleaned in {"parar escuta", "encerrar", "sair"}:
-            speaker.say("Encerrando escuta. Até mais.")
+            speaker.say("Como desejar, senhor. Encerrando a escuta. Até logo.")
             break
 
-        response = route_command(cleaned, commands)
+        response = route_command(cleaned, commands, memory=memory)
         print(f"[JARVIS] {response}")
         speaker.say(response)
 

@@ -19,6 +19,8 @@
 - [Arquitetura](#-arquitetura)
 - [Estrutura de Pastas](#-estrutura-de-pastas)
 - [Comandos Suportados](#-comandos-suportados)
+- [Memória e Consulta na Internet](#-memória-e-consulta-na-internet)
+- [Voz Estilo Jarvis](#-voz-estilo-jarvis)
 - [Stack Tecnológica](#-stack-tecnológica)
 - [Setup Local](#-setup-local)
 - [Variáveis de Ambiente](#-variáveis-de-ambiente)
@@ -43,6 +45,9 @@ Ele foi pensado para acelerar a rotina diária de desenvolvimento e suporte téc
 - [x] **Diagnóstico rápido por voz:** consulta instantânea de uso de CPU, memória, espaço em disco e endereço IP
 - [x] **Feedback em voz (TTS):** confirmação falada local das ações executadas
 - [x] **Lista de permissão (allowlist):** apenas comandos e scripts explicitamente cadastrados podem ser executados
+- [x] **Memória que aprende com você:** guarda nome, fatos ensinados por voz e o histórico de interações num banco SQLite local
+- [x] **Consulta na internet:** pesquisa via DuckDuckGo (sem chave de API) quando você pede, com resposta falada
+- [x] **Voz estilo Jarvis:** voz masculina calma e formal, estilo mordomo, com respostas educadas ("Pois não, senhor.")
 - [ ] **Integração opcional com LLM local (Ollama)** para interpretação avançada de comandos (em desenvolvimento)
 - [ ] **Interface tray / overlay minimalista** com indicador de escuta (planejado)
 
@@ -66,8 +71,10 @@ jarvis-local-assistant/
 ├── core/
 │   ├── config.py              # Carregamento de .env e allowlist de comandos
 │   ├── listener.py            # Captura de microfone e transcrição (STT)
+│   ├── memory.py              # Memória persistente em SQLite (fatos + histórico)
 │   ├── router.py              # Mapeamento de texto -> intenção -> skill
-│   └── speaker.py             # Resposta por voz local (TTS)
+│   ├── speaker.py             # Resposta por voz local (TTS)
+│   └── web_search.py          # Consulta na internet (DuckDuckGo, sem chave)
 ├── skills/
 │   ├── system_info.py         # CPU, RAM, disco, IP e uptime
 │   ├── app_launcher.py        # Abertura de apps e pastas configuradas
@@ -99,6 +106,75 @@ Diga a wake word (padrão: **jarvis**) seguida do comando, em português:
 Aplicações e scripts permitidos ficam em `config/commands.yaml`
 (use `config/commands.example.yaml` como modelo). Nada fora dessa lista
 é executado.
+
+---
+
+## 🧠 Memória e Consulta na Internet
+
+O Jarvis aprende conforme você fala e pode pesquisar na internet quando
+você pede — sem sair do espírito local do projeto: a memória fica num
+banco **SQLite na sua máquina** (`data/jarvis_memory.db`, fora do Git) e
+a pesquisa usa a API pública do **DuckDuckGo**, sem chave de API e sem
+dependências novas (só a biblioteca padrão do Python).
+
+### Ensinar e lembrar
+
+| Você fala | O que acontece |
+|---|---|
+| `Jarvis, meu nome é Silas` | Guarda seu nome |
+| `Jarvis, lembra que eu torço pro Fluminense` | Guarda um fato livre (também aceita `guarda que`, `anota que`, `aprende que`) |
+| `Jarvis, qual é meu nome?` | Responde com o nome guardado |
+| `Jarvis, o que você lembra de mim?` | Resume tudo o que aprendeu sobre você |
+| `Jarvis, esquece meu nome` | Apaga só o nome |
+| `Jarvis, esquece tudo` | Apaga toda a memória (fatos e histórico) |
+
+Toda interação (comando + resposta) também é registrada no histórico da
+memória, para evoluções futuras de contexto.
+
+### Pesquisar na internet
+
+| Você fala | O que acontece |
+|---|---|
+| `Jarvis, pesquisa por Fluminense campeão da Libertadores` | Consulta o DuckDuckGo e fala a resposta |
+| `Jarvis, busca na internet previsão do tempo` | Idem (também aceita `procura na internet`, `consulta na internet`) |
+
+Sem conexão ou sem resultado direto, ele avisa com uma mensagem amigável
+em vez de travar.
+
+### Variável de ambiente
+
+```env
+# Caminho do banco SQLite da memória (padrão: data/jarvis_memory.db)
+MEMORY_DB=data/jarvis_memory.db
+```
+
+---
+
+## 🎩 Voz Estilo Jarvis
+
+Por padrão (`VOICE_STYLE=jarvis`), o Jarvis fala com uma voz **masculina,
+calma e formal, estilo mordomo britânico** — e responde de forma educada:
+*"Pois não, senhor."*, *"Às suas ordens."*, *"Como desejar, senhor."*
+
+Ele escolhe a voz automaticamente entre as instaladas no sistema,
+preferindo uma **voz masculina no idioma configurado** (`LANGUAGE`); se
+não houver, tenta uma voz masculina britânica/inglesa. A velocidade
+padrão do estilo é um pouco mais lenta (165 palavras/min) e, em motores
+que suportam tom (espeak no Linux), a voz fica mais grave.
+
+```env
+VOICE_STYLE=jarvis   # jarvis (padrão) ou padrao
+VOICE_RATE=165       # velocidade; TTS_RATE também é aceito
+VOICE_PITCH=40       # tom 0-99, só onde o motor suporta (espeak/Linux)
+VOICE_NAME=Daniel    # opcional: forçar uma voz pelo nome
+```
+
+> **Observação honesta:** não é a voz do filme nem de nenhum ator — é só
+> o estilo. A voz concreta depende das vozes instaladas no seu sistema:
+> no Windows, por exemplo, a voz masculina em português costuma ser a
+> **Microsoft Daniel** (se ela não estiver instalada, o Jarvis usa a
+> melhor voz disponível ou a padrão do Windows). Para instalar vozes no
+> Windows: *Configurações → Hora e idioma → Fala → Adicionar vozes*.
 
 ---
 
@@ -140,9 +216,13 @@ Copie `.env.example` para `.env` e ajuste os valores:
 | :--- | :--- |
 | `WAKE_WORD` | Palavra de ativação (padrão `jarvis`) |
 | `LANGUAGE` | Idioma da transcrição (padrão `pt-BR`) |
-| `TTS_RATE` | Velocidade da voz de resposta |
+| `VOICE_STYLE` | Estilo de voz: `jarvis` (padrão, masculina formal) ou `padrao` |
+| `VOICE_RATE` | Velocidade da voz (padrão do estilo jarvis: 165; `TTS_RATE` também é aceito) |
+| `VOICE_PITCH` | Tom da voz 0-99, só em motores que suportam (espeak/Linux; padrão jarvis: 40) |
+| `VOICE_NAME` | Forçar uma voz pelo nome (ex.: `Daniel`); vazio = escolha automática |
 | `COMMANDS_FILE` | Caminho do arquivo de comandos permitidos |
 | `DEBUG` | Exibe mensagens de depuração no terminal |
+| `MEMORY_DB` | Caminho do banco SQLite da memória (padrão `data/jarvis_memory.db`) |
 
 ---
 
