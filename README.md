@@ -48,7 +48,7 @@ Ele foi pensado para acelerar a rotina diária de desenvolvimento e suporte téc
 
 ---
 
-## 🏗️ Arquitetura
+## 🏗 Arquitetura
 
 O projeto utiliza um pipeline modular dividido em **entrada → entendimento → execução segura → resposta**:
 
@@ -82,7 +82,7 @@ jarvis-local-assistant/
 ```
 
 ---
-## 🎙️ Comandos Suportados
+## 🎙 Comandos Suportados
 
 Diga a wake word (padrão: **jarvis**) seguida do comando, em português:
 
@@ -146,7 +146,7 @@ Copie `.env.example` para `.env` e ajuste os valores:
 
 ---
 
-## 🗺️ Roadmap
+## 🗺 Roadmap
 
 - [ ] Integração opcional com LLM local (Ollama)
 - [ ] Interface tray / overlay minimalista com indicador de escuta
