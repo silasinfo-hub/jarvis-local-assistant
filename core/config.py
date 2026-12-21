@@ -16,6 +16,12 @@ class Settings:
     voice_style: str = "jarvis"
     voice_pitch: int | None = None
     voice_name: str | None = None
+    projects_dir: str = "."
+    # Microsoft 365 (opcional): tenant da empresa, ex. "minhaempresa"
+    # em minhaempresa.sharepoint.com, e/ou URL direta do SharePoint.
+    # Nenhuma senha é guardada: o login é feito pelo usuário no navegador.
+    m365_tenant: str | None = None
+    m365_sharepoint_url: str | None = None
 
 
 def _optional_int(name: str) -> int | None:
@@ -40,6 +46,9 @@ def load_settings() -> Settings:
         voice_style=os.getenv("VOICE_STYLE", "jarvis").lower(),
         voice_pitch=_optional_int("VOICE_PITCH"),
         voice_name=os.getenv("VOICE_NAME", "").strip() or None,
+        projects_dir=os.getenv("PROJECTS_DIR", "."),
+        m365_tenant=os.getenv("M365_TENANT", "").strip() or None,
+        m365_sharepoint_url=os.getenv("M365_SHAREPOINT_URL", "").strip() or None,
     )
 
 
