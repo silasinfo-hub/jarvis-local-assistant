@@ -9,3 +9,4 @@ config/commands.yaml
 .pytest_cache/
 data/
 *.db
+logs/
