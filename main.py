@@ -62,6 +62,7 @@ def main():
             projects_dir=settings.projects_dir,
             m365_tenant=settings.m365_tenant,
             m365_sharepoint_url=settings.m365_sharepoint_url,
+            backup_dir=settings.memory_backup_dir,
         )
         print(f"[JARVIS] {response}")
         ui("responded", response)

@@ -20,6 +20,7 @@
 - [Estrutura de Pastas](#-estrutura-de-pastas)
 - [Comandos Suportados](#-comandos-suportados)
 - [Memória e Consulta na Internet](#-memória-e-consulta-na-internet)
+- [Backup e Transporte da Memória](#-backup-e-transporte-da-memória)
 - [Voz Estilo Jarvis](#-voz-estilo-jarvis)
 - [Navegador e Correção com Permissão](#-navegador-e-correção-com-permissão)
 - [Microsoft 365 (SharePoint e Exchange)](#-microsoft-365-sharepoint-e-exchange)
@@ -50,6 +51,7 @@ Ele foi pensado para acelerar a rotina diária de desenvolvimento e suporte téc
 - [x] **Feedback em voz (TTS):** confirmação falada local das ações executadas
 - [x] **Lista de permissão (allowlist):** apenas comandos e scripts explicitamente cadastrados podem ser executados
 - [x] **Memória que aprende com você:** guarda nome, fatos ensinados por voz e o histórico de interações num banco SQLite local
+- [x] **Backup da memória por voz:** *"faz backup da sua memória"* salva uma cópia datada em `backups/` para levar a memória a outro desktop; a restauração só acontece com a sua confirmação
 - [x] **Consulta na internet:** pesquisa via DuckDuckGo (sem chave de API) quando você pede, com resposta falada
 - [x] **Navegador sob comando:** abre sites ditados e pesquisas no navegador padrão, sem controlar mouse/teclado
 - [x] **Correção de código com permissão:** propõe ajustes simples em arquivos Python e só aplica após você confirmar, com backup
@@ -169,6 +171,33 @@ em vez de travar.
 # Caminho do banco SQLite da memória (padrão: data/jarvis_memory.db)
 MEMORY_DB=data/jarvis_memory.db
 ```
+
+---
+
+## 💾 Backup e Transporte da Memória
+
+A memória inteira do Jarvis vive num arquivo só
+(`data/jarvis_memory.db`), então dá para fazer backup e até levar a
+memória para outro desktop:
+
+| Você fala | O que acontece |
+|---|---|
+| `Jarvis, faz backup da sua memória` | Salva uma cópia datada em `backups/` (ex.: `backups/jarvis_memory_2026-12-21_0716.db`), segura mesmo com o Jarvis rodando |
+| `Jarvis, salva sua memória` | Idem |
+| `Jarvis, restaura sua memória` | Mostra o backup mais recente e **espera sua confirmação** (`confirma`/`cancela`); antes de restaurar, guarda um backup do estado atual |
+
+**Levar a memória para outro desktop:**
+
+1. Peça o backup por voz (ou copie direto `data/jarvis_memory.db`,
+   com o Jarvis fechado).
+2. Copie o arquivo para o outro computador (pendrive, nuvem etc.).
+3. Instale o Jarvis lá e coloque o arquivo como
+   `data/jarvis_memory.db` da nova instalação, com o Jarvis fechado.
+
+Ele acorda no outro desktop lembrando de tudo. Para levar também as
+configurações (voz, SharePoint da empresa etc.), copie junto o
+arquivo `.env`. A pasta dos backups pode ser mudada com
+`MEMORY_BACKUP_DIR` (padrão: `backups/`, fora do Git).
 
 ---
 
@@ -406,6 +435,7 @@ Copie `.env.example` para `.env` e ajuste os valores:
 | `COMMANDS_FILE` | Caminho do arquivo de comandos permitidos |
 | `DEBUG` | Exibe mensagens de depuração no terminal |
 | `MEMORY_DB` | Caminho do banco SQLite da memória (padrão `data/jarvis_memory.db`) |
+| `MEMORY_BACKUP_DIR` | Pasta dos backups datados da memória (padrão `backups/`) |
 | `PROJECTS_DIR` | Pasta onde o Jarvis pode propor correções de código (padrão `.`) |
 | `M365_TENANT` | Tenant do Microsoft 365 da empresa (ex.: `minhaempresa`); opcional, sem senha |
 | `M365_SHAREPOINT_URL` | URL direta do SharePoint da empresa; opcional, tem prioridade sobre o tenant |
