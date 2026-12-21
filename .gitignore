@@ -7,3 +7,5 @@ config/commands.yaml
 *.log
 .DS_Store
 .pytest_cache/
+data/
+*.db
