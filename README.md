@@ -22,6 +22,7 @@
 - [Memória e Consulta na Internet](#-memória-e-consulta-na-internet)
 - [Voz Estilo Jarvis](#-voz-estilo-jarvis)
 - [Navegador e Correção com Permissão](#-navegador-e-correção-com-permissão)
+- [Microsoft 365 (SharePoint e Exchange)](#-microsoft-365-sharepoint-e-exchange)
 - [Stack Tecnológica](#-stack-tecnológica)
 - [Setup Local](#-setup-local)
 - [Variáveis de Ambiente](#-variáveis-de-ambiente)
@@ -50,6 +51,7 @@ Ele foi pensado para acelerar a rotina diária de desenvolvimento e suporte téc
 - [x] **Consulta na internet:** pesquisa via DuckDuckGo (sem chave de API) quando você pede, com resposta falada
 - [x] **Navegador sob comando:** abre sites ditados e pesquisas no navegador padrão, sem controlar mouse/teclado
 - [x] **Correção de código com permissão:** propõe ajustes simples em arquivos Python e só aplica após você confirmar, com backup
+- [x] **Microsoft 365 sob comando:** abre SharePoint, Exchange/Outlook e o Microsoft 365 no seu navegador, onde você faz login com a sua conta
 - [x] **Voz estilo Jarvis:** voz masculina calma e formal, estilo mordomo, com respostas educadas ("Pois não, senhor.")
 - [ ] **Integração opcional com LLM local (Ollama)** para interpretação avançada de comandos (em desenvolvimento)
 - [ ] **Interface tray / overlay minimalista** com indicador de escuta (planejado)
@@ -83,6 +85,7 @@ jarvis-local-assistant/
 │   ├── app_launcher.py        # Abertura de apps e pastas configuradas
 │   ├── browser_actions.py     # Abrir sites/pesquisas no navegador (webbrowser)
 │   ├── code_fixer.py          # Correção de código proposta, só com confirmação
+│   ├── m365_actions.py        # Abrir SharePoint/Exchange/Microsoft 365 no navegador
 │   └── script_runner.py       # Execução segura de scripts autorizados
 ├── config/
 │   └── commands.example.yaml  # Exemplo de comandos e atalhos
@@ -222,6 +225,48 @@ permissão antes de aplicar**.
 
 ---
 
+## ☁️ Microsoft 365 (SharePoint e Exchange)
+
+Quando você pede, o Jarvis abre o **SharePoint**, o **Exchange**
+(Outlook na web) ou o **Microsoft 365** no seu navegador padrão —
+na sua tela, com a sua conta.
+
+| Você fala | O Jarvis faz |
+| :--- | :--- |
+| "abre o SharePoint" / "abre meu SharePoint" | Abre o SharePoint (o da empresa, se configurado) |
+| "abre o Exchange" / "abre meu e-mail do trabalho" / "abre o Outlook" | Abre o Outlook na web (`outlook.office.com`) |
+| "abre o Microsoft 365" / "abre o Office" | Abre a página inicial do Microsoft 365 |
+| "pesquisa no SharePoint por relatório mensal" | Abre a busca do SharePoint já com o termo |
+| "pesquisa no Outlook por chamado 123" | Abre a busca do Outlook já com o termo |
+
+### Configurar o SharePoint da empresa (opcional)
+
+Sem configuração, "abre o SharePoint" abre a página genérica da
+Microsoft e você faz login para chegar ao seu. Para abrir direto no
+SharePoint da empresa, informe o **tenant** no `.env` — é a parte
+antes de `.sharepoint.com` no endereço (em
+`minhaempresa.sharepoint.com`, o tenant é `minhaempresa`):
+
+```env
+M365_TENANT=minhaempresa
+# Ou a URL direta (tem prioridade sobre o tenant):
+# M365_SHAREPOINT_URL=https://minhaempresa.sharepoint.com
+```
+
+### Limites honestos
+
+- **O login é seu:** o Jarvis nunca pede, guarda ou digita sua senha
+  nem código de MFA. Se a Microsoft pedir login, é você quem faz, na
+  tela do navegador. Nunca coloque senha no `.env`.
+- **Sem controle remoto de tela:** ele não controla mouse/teclado, não
+  clica em botões e não preenche formulários — só abre a página
+  pedida no seu navegador.
+- **Nada é alterado sozinho:** enviar e-mail, apagar ou compartilhar
+  arquivos e qualquer outra ação que muda dados **não** são executadas
+  pelo Jarvis. Ele abre a tela e você faz — ou pede ajuda à Maia.
+
+---
+
 ## 🧰 Stack Tecnológica
 
 - **Linguagem:** Python 3.11+
@@ -268,6 +313,8 @@ Copie `.env.example` para `.env` e ajuste os valores:
 | `DEBUG` | Exibe mensagens de depuração no terminal |
 | `MEMORY_DB` | Caminho do banco SQLite da memória (padrão `data/jarvis_memory.db`) |
 | `PROJECTS_DIR` | Pasta onde o Jarvis pode propor correções de código (padrão `.`) |
+| `M365_TENANT` | Tenant do Microsoft 365 da empresa (ex.: `minhaempresa`); opcional, sem senha |
+| `M365_SHAREPOINT_URL` | URL direta do SharePoint da empresa; opcional, tem prioridade sobre o tenant |
 
 ---
 

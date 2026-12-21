@@ -34,7 +34,14 @@ def main():
             speaker.say("Como desejar, senhor. Encerrando a escuta. Até logo.")
             break
 
-        response = route_command(cleaned, commands, memory=memory, projects_dir=settings.projects_dir)
+        response = route_command(
+            cleaned,
+            commands,
+            memory=memory,
+            projects_dir=settings.projects_dir,
+            m365_tenant=settings.m365_tenant,
+            m365_sharepoint_url=settings.m365_sharepoint_url,
+        )
         print(f"[JARVIS] {response}")
         speaker.say(response)
 
