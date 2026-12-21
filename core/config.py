@@ -4,6 +4,13 @@ from pathlib import Path
 import yaml
 from dotenv import load_dotenv
 
+# Raiz do projeto (pasta que contém main.py). Todos os caminhos
+# relativos da configuração são resolvidos a partir daqui, e não da
+# pasta atual do processo — assim o Jarvis funciona igual quando é
+# iniciado automaticamente pelo Windows (atalho na pasta Inicializar),
+# onde a pasta de trabalho pode ser outra.
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
 
 @dataclass
 class Settings:
@@ -22,6 +29,20 @@ class Settings:
     # Nenhuma senha é guardada: o login é feito pelo usuário no navegador.
     m365_tenant: str | None = None
     m365_sharepoint_url: str | None = None
+    # Tela intuitiva (segundo monitor): ligada por padrão no Windows.
+    ui_enabled: bool = True
+    ui_position: str | None = None
+
+
+def _ui_enabled() -> bool:
+    value = os.getenv("JARVIS_UI", "").strip().lower()
+    if value in {"1", "true", "sim", "on"}:
+        return True
+    if value in {"0", "false", "nao", "não", "off"}:
+        return False
+    # Sem configuração: ligada no Windows, desligada nos demais
+    # (servidor Linux sem display não precisa de janela).
+    return os.name == "nt"
 
 
 def _optional_int(name: str) -> int | None:
@@ -29,8 +50,24 @@ def _optional_int(name: str) -> int | None:
     return int(value) if value else None
 
 
-def load_settings() -> Settings:
-    load_dotenv()
+def resolve_project_path(value: str, project_root: Path = PROJECT_ROOT) -> str:
+    """Resolve ``value`` em relação à raiz do projeto, se for relativo.
+
+    Caminhos absolutos e o banco em memória do SQLite (``:memory:``)
+    são devolvidos sem alteração.
+    """
+    if value == ":memory:":
+        return value
+    path = Path(value).expanduser()
+    if path.is_absolute():
+        return str(path)
+    return str((project_root / path).resolve())
+
+
+def load_settings(project_root: Path = PROJECT_ROOT) -> Settings:
+    # O .env fica na raiz do projeto, mesmo se o processo tiver sido
+    # iniciado de outra pasta (ex.: inicialização automática no Windows).
+    load_dotenv(project_root / ".env")
     # VOICE_RATE tem prioridade; TTS_RATE (nome antigo) continua aceito.
     # Sem nenhum dos dois, vale o padrão do estilo de voz (jarvis: 165).
     rate = _optional_int("VOICE_RATE")
@@ -40,22 +77,30 @@ def load_settings() -> Settings:
         wake_word=os.getenv("WAKE_WORD", "jarvis").lower(),
         language=os.getenv("LANGUAGE", "pt-BR"),
         tts_rate=rate,
-        commands_file=os.getenv("COMMANDS_FILE", "config/commands.yaml"),
+        commands_file=resolve_project_path(
+            os.getenv("COMMANDS_FILE", "config/commands.yaml"), project_root
+        ),
         debug=os.getenv("DEBUG", "true").lower() == "true",
-        memory_db=os.getenv("MEMORY_DB", "data/jarvis_memory.db"),
+        memory_db=resolve_project_path(
+            os.getenv("MEMORY_DB", "data/jarvis_memory.db"), project_root
+        ),
         voice_style=os.getenv("VOICE_STYLE", "jarvis").lower(),
         voice_pitch=_optional_int("VOICE_PITCH"),
         voice_name=os.getenv("VOICE_NAME", "").strip() or None,
-        projects_dir=os.getenv("PROJECTS_DIR", "."),
+        projects_dir=resolve_project_path(
+            os.getenv("PROJECTS_DIR", "."), project_root
+        ),
         m365_tenant=os.getenv("M365_TENANT", "").strip() or None,
         m365_sharepoint_url=os.getenv("M365_SHAREPOINT_URL", "").strip() or None,
+        ui_enabled=_ui_enabled(),
+        ui_position=os.getenv("JARVIS_UI_POSITION", "").strip() or None,
     )
 
 
 def load_commands(path: str) -> dict:
-    file_path = Path(path)
+    file_path = Path(resolve_project_path(path))
     if not file_path.exists():
-        fallback = Path("config/commands.example.yaml")
+        fallback = PROJECT_ROOT / "config" / "commands.example.yaml"
         file_path = fallback if fallback.exists() else file_path
 
     if not file_path.exists():
