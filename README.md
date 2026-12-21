@@ -21,6 +21,7 @@
 - [Comandos Suportados](#-comandos-suportados)
 - [Memória e Consulta na Internet](#-memória-e-consulta-na-internet)
 - [Voz Estilo Jarvis](#-voz-estilo-jarvis)
+- [Navegador e Correção com Permissão](#-navegador-e-correção-com-permissão)
 - [Stack Tecnológica](#-stack-tecnológica)
 - [Setup Local](#-setup-local)
 - [Variáveis de Ambiente](#-variáveis-de-ambiente)
@@ -47,6 +48,8 @@ Ele foi pensado para acelerar a rotina diária de desenvolvimento e suporte téc
 - [x] **Lista de permissão (allowlist):** apenas comandos e scripts explicitamente cadastrados podem ser executados
 - [x] **Memória que aprende com você:** guarda nome, fatos ensinados por voz e o histórico de interações num banco SQLite local
 - [x] **Consulta na internet:** pesquisa via DuckDuckGo (sem chave de API) quando você pede, com resposta falada
+- [x] **Navegador sob comando:** abre sites ditados e pesquisas no navegador padrão, sem controlar mouse/teclado
+- [x] **Correção de código com permissão:** propõe ajustes simples em arquivos Python e só aplica após você confirmar, com backup
 - [x] **Voz estilo Jarvis:** voz masculina calma e formal, estilo mordomo, com respostas educadas ("Pois não, senhor.")
 - [ ] **Integração opcional com LLM local (Ollama)** para interpretação avançada de comandos (em desenvolvimento)
 - [ ] **Interface tray / overlay minimalista** com indicador de escuta (planejado)
@@ -78,6 +81,8 @@ jarvis-local-assistant/
 ├── skills/
 │   ├── system_info.py         # CPU, RAM, disco, IP e uptime
 │   ├── app_launcher.py        # Abertura de apps e pastas configuradas
+│   ├── browser_actions.py     # Abrir sites/pesquisas no navegador (webbrowser)
+│   ├── code_fixer.py          # Correção de código proposta, só com confirmação
 │   └── script_runner.py       # Execução segura de scripts autorizados
 ├── config/
 │   └── commands.example.yaml  # Exemplo de comandos e atalhos
@@ -178,6 +183,45 @@ VOICE_NAME=Daniel    # opcional: forçar uma voz pelo nome
 
 ---
 
+## 🌐 Navegador e Correção com Permissão
+
+O Jarvis pode realizar algumas tarefas por você — sempre com ações
+nomeadas e previsíveis, e correção de código **somente com a sua
+permissão antes de aplicar**.
+
+### No navegador
+
+| Você fala | O Jarvis faz |
+| :--- | :--- |
+| "abre o site github.com" (ou "github ponto com") | Abre o endereço no navegador padrão |
+| "abre o youtube" / "abre o gmail" | Abre a página conhecida pelo nome |
+| "pesquisa no navegador por previsão do tempo" | Abre a busca já com a sua pesquisa |
+| "abre o navegador" | Abre o navegador na página de busca |
+
+### Correção de código com a sua permissão
+
+1. Você fala: **"corrige o arquivo exemplo.py"** (arquivo Python dentro
+   da pasta configurada em `PROJECTS_DIR`).
+2. O Jarvis analisa e **propõe** correções simples e mecânicas —
+   imports não usados, espaços no fim das linhas, tabs de indentação,
+   quebra de linha final — mostrando o resumo por voz e o diff no
+   terminal. **Nada é alterado ainda.**
+3. Você decide: **"confirma"** aplica (com backup `exemplo.py.bak`
+   salvo antes) ou **"cancela"** descarta a proposta.
+4. Se o arquivo tiver erro de sintaxe, o Jarvis apenas relata o
+   problema e não altera nada.
+
+### Limites honestos
+
+- O Jarvis **não controla o mouse nem o teclado livremente**, não clica
+  em botões, não preenche formulários e **não digita senhas**.
+- Ele **não acessa AnyDesk** nem controla computadores de outras pessoas.
+- Correções só acontecem em arquivos `.py` dentro de `PROJECTS_DIR`
+  (caminhos que escapam da pasta são recusados) e **nunca** sem a sua
+  confirmação explícita.
+
+---
+
 ## 🧰 Stack Tecnológica
 
 - **Linguagem:** Python 3.11+
@@ -223,6 +267,7 @@ Copie `.env.example` para `.env` e ajuste os valores:
 | `COMMANDS_FILE` | Caminho do arquivo de comandos permitidos |
 | `DEBUG` | Exibe mensagens de depuração no terminal |
 | `MEMORY_DB` | Caminho do banco SQLite da memória (padrão `data/jarvis_memory.db`) |
+| `PROJECTS_DIR` | Pasta onde o Jarvis pode propor correções de código (padrão `.`) |
 
 ---
 
