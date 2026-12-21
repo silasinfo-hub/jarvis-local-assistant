@@ -10,3 +10,4 @@ config/commands.yaml
 data/
 *.db
 logs/
+backups/
