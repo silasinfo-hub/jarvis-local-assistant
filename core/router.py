@@ -159,6 +159,35 @@ _OUTLOOK_SEARCH_PREFIXES = (
 _CONFIRM_WORDS = {"confirma", "confirmo", "sim aplica", "sim, aplica", "aplica", "pode aplicar"}
 _CANCEL_WORDS = {"cancela", "cancelar", "não aplica", "nao aplica", "descarta"}
 
+# Backup/restauração da memória. Restaurar NUNCA sobrescreve sem
+# confirmação: segue o mesmo padrão da correção de código (proposta
+# pendente + "confirma"/"cancela"), com backup do estado atual antes.
+_BACKUP_PHRASES = (
+    "faz backup da sua memória",
+    "faz backup da memória",
+    "fazer backup da sua memória",
+    "fazer backup da memória",
+    "backup da sua memória",
+    "backup da memória",
+    "salva sua memória",
+    "salvar sua memória",
+    "salva a memória",
+    "salve sua memória",
+    "guarda sua memória",
+)
+
+_RESTORE_PHRASES = (
+    "restaura sua memória",
+    "restaurar sua memória",
+    "restaura a memória",
+    "restaurar a memória",
+    "restaura o backup",
+    "restaurar o backup",
+    "restaura backup",
+    "recupera sua memória",
+    "recuperar sua memória",
+)
+
 # Proposta de correção aguardando confirmação. Fica em memória do
 # processo: se o Jarvis reiniciar, a proposta é descartada sem aplicar.
 _PENDING: dict = {}
@@ -181,9 +210,12 @@ def _route(
     pending: dict | None = None,
     m365_tenant: str | None = None,
     m365_sharepoint_url: str | None = None,
+    backup_dir: str | None = None,
 ) -> str:
     if pending is None:
         pending = _PENDING
+    if backup_dir is None:
+        backup_dir = os.getenv("MEMORY_BACKUP_DIR", "").strip() or None
     if projects_dir is None:
         projects_dir = os.getenv("PROJECTS_DIR", ".")
     if m365_tenant is None:
@@ -193,7 +225,32 @@ def _route(
     clean = text.strip().lower().strip(" .")
 
     # ------------------------------------------- confirmação pendente
-    # Correção de código NUNCA é aplicada sem o usuário confirmar.
+    # Correção de código e restauração da memória NUNCA são aplicadas
+    # sem o usuário confirmar.
+    if "restore" in pending:
+        if clean in _CONFIRM_WORDS:
+            source = pending.pop("restore")
+            safety = memory.backup(backup_dir)
+            try:
+                memory.restore_from(source)
+            except ValueError:
+                return (
+                    "Perdão, senhor, esse arquivo não é um backup válido da "
+                    "minha memória. Nada foi alterado."
+                )
+            return (
+                f"Como desejar, senhor. Memória restaurada de {source.name}. "
+                f"Antes, guardei o estado anterior em {safety.name}, "
+                "caso o senhor queira voltar."
+            )
+        if clean in _CANCEL_WORDS:
+            pending.pop("restore")
+            return "Pois não, senhor. Restauração cancelada, minha memória continua como está."
+        return (
+            "Perdão, senhor, há uma restauração da memória aguardando sua "
+            "decisão. Diga 'confirma' para restaurar ou 'cancela' para descartar."
+        )
+
     if "proposal" in pending:
         if clean in _CONFIRM_WORDS:
             proposal = pending.pop("proposal")
@@ -208,6 +265,31 @@ def _route(
         return (
             "Perdão, senhor, há uma correção aguardando sua decisão. "
             "Diga 'confirma' para aplicar ou 'cancela' para descartar."
+        )
+
+    # ------------------------------------------ backup da memória
+    if any(phrase in clean for phrase in _RESTORE_PHRASES):
+        latest = memory.latest_backup(backup_dir)
+        if latest is None:
+            return (
+                "Perdão, senhor, não encontrei nenhum backup da minha "
+                "memória na pasta de backups. É só pedir 'faz backup da "
+                "sua memória' que eu crio um."
+            )
+        pending["restore"] = latest
+        return (
+            f"Encontrei o backup {latest.name}, senhor. Restaurar vai "
+            "substituir minha memória atual por ele — antes, guardo um "
+            "backup do estado atual. Diga 'confirma' para restaurar ou "
+            "'cancela' para manter como está."
+        )
+
+    if any(phrase in clean for phrase in _BACKUP_PHRASES):
+        saved = memory.backup(backup_dir)
+        return (
+            f"Pois não, senhor. Backup da minha memória salvo em "
+            f"{saved.parent.name}/{saved.name}. É só copiar esse arquivo "
+            "para levar minha memória para outro computador."
         )
 
     # ------------------------------------------------- correção de código
@@ -342,15 +424,19 @@ def route_command(
     pending: dict | None = None,
     m365_tenant: str | None = None,
     m365_sharepoint_url: str | None = None,
+    backup_dir: str | None = None,
 ) -> str:
     """Roteia um comando de voz e registra a interação na memória.
 
     ``memory``, ``search_fn``, ``browser_opener``, ``projects_dir``,
-    ``pending``, ``m365_tenant`` e ``m365_sharepoint_url`` são
-    injetáveis para testes; sem memória explícita, usa o banco padrão
-    (variável ``MEMORY_DB``). ``pending`` guarda a proposta de
-    correção aguardando confirmação do usuário. Sem tenant/URL do
-    Microsoft 365 explícitos, valem ``M365_TENANT``/``M365_SHAREPOINT_URL``.
+    ``pending``, ``m365_tenant``, ``m365_sharepoint_url`` e
+    ``backup_dir`` são injetáveis para testes; sem memória explícita,
+    usa o banco padrão (variável ``MEMORY_DB``). ``pending`` guarda a
+    proposta de correção ou a restauração da memória aguardando
+    confirmação do usuário. Sem tenant/URL do Microsoft 365
+    explícitos, valem ``M365_TENANT``/``M365_SHAREPOINT_URL``; sem
+    ``backup_dir``, vale ``MEMORY_BACKUP_DIR`` ou a pasta ``backups/``
+    do projeto.
     """
     if not text:
         return "Perdão, senhor, não entendi o comando."
@@ -369,6 +455,7 @@ def route_command(
             pending=pending,
             m365_tenant=m365_tenant,
             m365_sharepoint_url=m365_sharepoint_url,
+            backup_dir=backup_dir,
         )
         memory.log_interaction(text, response)
         return response

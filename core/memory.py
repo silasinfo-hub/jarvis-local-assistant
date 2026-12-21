@@ -152,6 +152,87 @@ class JarvisMemory:
         ).fetchall()
         return [dict(row) for row in reversed(rows)]
 
+    # ------------------------------------------------------- backup/restauro
+    def default_backup_dir(self) -> Path:
+        """Pasta padrão dos backups: ``backups/`` na raiz do projeto.
+
+        Como o banco padrão fica em ``data/jarvis_memory.db``, a pasta
+        de backups é a irmã de ``data/``. Para um caminho personalizado
+        fora de ``data/``, usa ``backups/`` ao lado do banco.
+        """
+        if self.db_path == ":memory:":
+            return Path("backups")
+        parent = Path(self.db_path).expanduser().parent
+        if parent.name == "data":
+            return parent.parent / "backups"
+        return parent / "backups"
+
+    def backup(
+        self,
+        backup_dir: str | Path | None = None,
+        now: datetime | None = None,
+    ) -> Path:
+        """Salva uma cópia íntegra e datada da memória e devolve o caminho.
+
+        Usa a API de backup do SQLite, então é seguro mesmo com o
+        Jarvis rodando e a conexão aberta: o arquivo gerado é um banco
+        completo e consistente, pronto para copiar para outro desktop.
+        Nunca sobrescreve um backup existente no mesmo minuto.
+        """
+        folder = Path(backup_dir) if backup_dir else self.default_backup_dir()
+        folder.mkdir(parents=True, exist_ok=True)
+        stamp = (now or datetime.now()).strftime("%Y-%m-%d_%H%M")
+        destination = folder / f"jarvis_memory_{stamp}.db"
+        counter = 2
+        while destination.exists():
+            destination = folder / f"jarvis_memory_{stamp}_{counter}.db"
+            counter += 1
+        dest_conn = sqlite3.connect(destination)
+        try:
+            self._conn.backup(dest_conn)
+        finally:
+            dest_conn.close()
+        return destination
+
+    def latest_backup(self, backup_dir: str | Path | None = None) -> Path | None:
+        """Backup mais recente da pasta (pelo nome datado), se houver."""
+        folder = Path(backup_dir) if backup_dir else self.default_backup_dir()
+        if not folder.is_dir():
+            return None
+        candidates = sorted(folder.glob("jarvis_memory_*.db"))
+        return candidates[-1] if candidates else None
+
+    def restore_from(self, source: str | Path) -> None:
+        """Substitui a memória atual pelo conteúdo de um backup.
+
+        Valida antes que o arquivo é um banco SQLite íntegro com as
+        tabelas da memória; arquivo inválido levanta ``ValueError`` sem
+        tocar na memória atual. Quem chama deve fazer um backup do
+        estado atual antes (o roteador faz isso na confirmação).
+        """
+        source_path = Path(source)
+        if not source_path.is_file():
+            raise ValueError(f"backup não encontrado: {source_path}")
+        source_conn = sqlite3.connect(source_path)
+        try:
+            integrity = source_conn.execute("PRAGMA integrity_check").fetchone()
+            tables = {
+                row[0]
+                for row in source_conn.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table'"
+                )
+            }
+            if not integrity or integrity[0] != "ok" or not {"facts", "interactions"} <= tables:
+                raise ValueError(f"arquivo não é um backup válido da memória: {source_path}")
+            source_conn.backup(self._conn)
+        except sqlite3.DatabaseError as exc:
+            raise ValueError(
+                f"arquivo não é um backup válido da memória: {source_path}"
+            ) from exc
+        finally:
+            source_conn.close()
+        self._create_tables()
+
     # ------------------------------------------------------------------ ciclo
     def close(self) -> None:
         self._conn.close()

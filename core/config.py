@@ -20,6 +20,9 @@ class Settings:
     commands_file: str
     debug: bool
     memory_db: str = "data/jarvis_memory.db"
+    # Pasta dos backups datados da memória (comando "faz backup da
+    # sua memória"). Padrão: backups/ na raiz do projeto.
+    memory_backup_dir: str = "backups"
     voice_style: str = "jarvis"
     voice_pitch: int | None = None
     voice_name: str | None = None
@@ -83,6 +86,9 @@ def load_settings(project_root: Path = PROJECT_ROOT) -> Settings:
         debug=os.getenv("DEBUG", "true").lower() == "true",
         memory_db=resolve_project_path(
             os.getenv("MEMORY_DB", "data/jarvis_memory.db"), project_root
+        ),
+        memory_backup_dir=resolve_project_path(
+            os.getenv("MEMORY_BACKUP_DIR", "backups"), project_root
         ),
         voice_style=os.getenv("VOICE_STYLE", "jarvis").lower(),
         voice_pitch=_optional_int("VOICE_PITCH"),
