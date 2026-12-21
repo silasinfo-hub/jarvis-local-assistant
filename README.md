@@ -23,6 +23,8 @@
 - [Voz Estilo Jarvis](#-voz-estilo-jarvis)
 - [Navegador e Correção com Permissão](#-navegador-e-correção-com-permissão)
 - [Microsoft 365 (SharePoint e Exchange)](#-microsoft-365-sharepoint-e-exchange)
+- [Instalação e Inicialização Automática no Windows](#-instalação-e-inicialização-automática-no-windows)
+- [Tela Intuitiva (Segundo Monitor)](#-tela-intuitiva-segundo-monitor)
 - [Stack Tecnológica](#-stack-tecnológica)
 - [Setup Local](#-setup-local)
 - [Variáveis de Ambiente](#-variáveis-de-ambiente)
@@ -53,6 +55,8 @@ Ele foi pensado para acelerar a rotina diária de desenvolvimento e suporte téc
 - [x] **Correção de código com permissão:** propõe ajustes simples em arquivos Python e só aplica após você confirmar, com backup
 - [x] **Microsoft 365 sob comando:** abre SharePoint, Exchange/Outlook e o Microsoft 365 no seu navegador, onde você faz login com a sua conta
 - [x] **Voz estilo Jarvis:** voz masculina calma e formal, estilo mordomo, com respostas educadas ("Pois não, senhor.")
+- [x] **Instalador para Windows:** instala tudo e configura a inicialização automática ao ligar/logar, sem janela de terminal
+- [x] **Tela intuitiva:** janela futurista para o segundo monitor mostrando status, comando ouvido e resposta, com holograma animado estilo filme que reage ao ouvir, pensar e falar
 - [ ] **Integração opcional com LLM local (Ollama)** para interpretação avançada de comandos (em desenvolvimento)
 - [ ] **Interface tray / overlay minimalista** com indicador de escuta (planejado)
 
@@ -79,6 +83,10 @@ jarvis-local-assistant/
 │   ├── memory.py              # Memória persistente em SQLite (fatos + histórico)
 │   ├── router.py              # Mapeamento de texto -> intenção -> skill
 │   ├── speaker.py             # Resposta por voz local (TTS)
+│   ├── runtime.py             # Log em arquivo e modo silencioso (pythonw)
+│   ├── ui.py                  # Tela intuitiva (Tkinter, segundo monitor)
+│   ├── ui_state.py            # Estado/histórico da tela (testável sem GUI)
+│   ├── hologram.py            # Animação do holograma (anéis/pulso por estado)
 │   └── web_search.py          # Consulta na internet (DuckDuckGo, sem chave)
 ├── skills/
 │   ├── system_info.py         # CPU, RAM, disco, IP e uptime
@@ -89,7 +97,13 @@ jarvis-local-assistant/
 │   └── script_runner.py       # Execução segura de scripts autorizados
 ├── config/
 │   └── commands.example.yaml  # Exemplo de comandos e atalhos
+├── scripts/
+│   ├── install_windows.ps1    # Instalador Windows (venv, deps, atalho de startup)
+│   └── uninstall_windows.ps1  # Remove só a inicialização automática
 ├── tests/                     # Testes unitários do roteador e skills
+├── instalar_jarvis.bat        # Instalar com dois cliques (Windows)
+├── iniciar_jarvis.bat         # Iniciar agora, sem terminal (Windows)
+├── desinstalar_jarvis.bat     # Remover a inicialização automática (Windows)
 ├── main.py                    # Entry point do assistente
 ├── requirements.txt           # Dependências Python
 ├── .env.example               # Modelo de variáveis de ambiente
@@ -267,6 +281,86 @@ M365_TENANT=minhaempresa
 
 ---
 
+## 🚀 Instalação e Inicialização Automática no Windows
+
+Quer o Jarvis **subindo sozinho ao ligar o Windows**, já pronto para
+ouvir seus comandos? É só instalar uma vez:
+
+**Requisitos:** Windows com [Python 3.11+](https://www.python.org/downloads/)
+instalado (marque *"Add python.exe to PATH"* na instalação) e um microfone.
+
+1. Baixe/clone este repositório numa pasta sua (ex.: `Documentos\jarvis-local-assistant`).
+2. Dê dois cliques em **`instalar_jarvis.bat`**.
+3. Pronto: o instalador cria o ambiente virtual `.venv`, instala as
+   dependências, cria o `.env` (sem sobrescrever um existente) e coloca
+   um atalho na pasta **Inicializar** do Windows. Ao ligar/logar, o Jarvis
+   inicia sozinho, **sem janela de terminal**, e já fica ouvindo
+   (diga *"jarvis"* + o comando).
+4. Para testar sem reiniciar, dê dois cliques em **`iniciar_jarvis.bat`**
+   (ou rode `instalar_jarvis.bat -StartNow`).
+
+Detalhes e limites honestos:
+
+- **Sem administrador e sem registro:** a inicialização automática é só
+  um atalho na pasta Inicializar do seu usuário (`shell:startup`).
+  Rodar o instalador de novo é seguro: ele não duplica o atalho nem
+  apaga suas configurações ou a memória do Jarvis.
+- **Logs:** como ele roda silencioso, tudo fica registrado em
+  `logs\jarvis.log` — é lá que você vê erros se algo não subir.
+- **Remover a inicialização:** dois cliques em
+  **`desinstalar_jarvis.bat`**. Isso apaga só o atalho; o projeto, o
+  `.env` e a memória são mantidos. Para remover tudo, apague a pasta
+  do projeto depois.
+- **Encerrar o Jarvis:** diga *"jarvis, parar escuta"*.
+- A validação final do instalador é na sua máquina Windows (os scripts
+  `.bat`/`.ps1` não rodam em outros sistemas).
+
+---
+
+## 🖥 Tela Intuitiva (Segundo Monitor)
+
+Ao iniciar, o Jarvis abre uma **janela futurista escura/azul** — pensada
+para ficar num **segundo monitor** — mostrando em tempo real:
+
+- o **status**: ouvindo, pensando ou respondendo;
+- uma **presença animada estilo holograma do filme**: núcleo circular
+  azul com anéis girando e pulsando, que muda de comportamento conforme
+  o estado — pulso suave ao **ouvir**, anéis girando rápido ao
+  **pensar**, ondas expandindo em ritmo de fala e anéis
+  expandindo/contraindo ao **falar**, e respiração lenta quando
+  **ocioso**. São os "gestos" de um holograma: ele não é um personagem
+  humanoide com gestos humanos, e sim essa presença de luz reagindo a
+  você, como no filme;
+- **o que ele ouviu** (o comando reconhecido);
+- a **resposta do Jarvis** em texto grande e legível;
+- o **histórico curto** da conversa.
+
+É só arrastar a janela para o segundo monitor e deixar lá. Para ela já
+abrir direto nele, configure a posição no `.env` (exemplo para um
+segundo monitor à direita de um principal de 1920px de largura):
+
+```env
+# 1 = tela ligada, 0 = desligada (sem definir: ligada no Windows)
+JARVIS_UI=1
+# LARGURAxALTURA+X+Y
+JARVIS_UI_POSITION=1200x800+1920+0
+```
+
+Comportamento e limites:
+
+- **Fechar a janela fecha só a tela** — o Jarvis continua ouvindo e
+  respondendo por voz. Para encerrar de verdade, diga
+  *"jarvis, parar escuta"*.
+- A tela usa **Tkinter** (biblioteca padrão, sem dependência nova) e
+  roda numa thread própria: ela nunca trava o reconhecimento de voz.
+- Se existir `assets/jarvis.png` no projeto, a imagem vira o centro
+  do holograma, com os anéis animados ao redor dela.
+- A detecção de monitores não é perfeita em todo arranjo: se a posição
+  configurada não cair onde você quer, arraste a janela manualmente e
+  ajuste o `JARVIS_UI_POSITION`.
+
+---
+
 ## 🧰 Stack Tecnológica
 
 - **Linguagem:** Python 3.11+
@@ -315,6 +409,8 @@ Copie `.env.example` para `.env` e ajuste os valores:
 | `PROJECTS_DIR` | Pasta onde o Jarvis pode propor correções de código (padrão `.`) |
 | `M365_TENANT` | Tenant do Microsoft 365 da empresa (ex.: `minhaempresa`); opcional, sem senha |
 | `M365_SHAREPOINT_URL` | URL direta do SharePoint da empresa; opcional, tem prioridade sobre o tenant |
+| `JARVIS_UI` | Tela intuitiva: `1` ligada, `0` desligada (sem definir: ligada no Windows) |
+| `JARVIS_UI_POSITION` | Tamanho/posição da janela, ex.: `1200x800+1920+0` (segundo monitor) |
 
 ---
 
