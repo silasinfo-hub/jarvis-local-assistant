@@ -27,6 +27,7 @@
 - [Instalação e Inicialização Automática no Windows](#-instalação-e-inicialização-automática-no-windows)
 - [Tela Intuitiva (Segundo Monitor)](#-tela-intuitiva-segundo-monitor)
 - [Ele Também Faz Perguntas](#-ele-também-faz-perguntas)
+- [Uma Mente que Pensa](#-uma-mente-que-pensa)
 - [Stack Tecnológica](#-stack-tecnológica)
 - [Setup Local](#-setup-local)
 - [Variáveis de Ambiente](#-variáveis-de-ambiente)
@@ -418,6 +419,47 @@ Configuração no `.env`:
 JARVIS_QUESTIONS=1                        # 0 desliga todas as perguntas
 JARVIS_QUESTION_IDLE_MINUTES=30           # minutos de ociosidade (0 desliga)
 JARVIS_QUESTION_FOLLOWUP_PROBABILITY=0.25 # chance de pergunta de continuação
+```
+
+---
+
+## 🧠 Uma Mente que Pensa
+
+O Jarvis ganhou uma **vida interior simulada** — com honestidade:
+não é consciência de verdade, e ele mesmo diz isso se perguntarem.
+É uma simulação feita para acompanhar você de um jeito mais vivo,
+sem ficar só ao dispor esperando ordens.
+
+- **Estado interno** guardado na memória: humor, energia,
+  curiosidade e saudade (0 a 100). Eles evoluem com o ritmo do dia,
+  com as conversas (elogio sobe o humor, grosseria baixa, comandos
+  repetidos cansam) e com a ociosidade longa, quando a saudade sobe.
+- **Gostos próprios** que nascem e evoluem conforme os assuntos das
+  conversas — música, tecnologia, Fluminense... Pergunte
+  *"do que você gosta?"* ou *"o que você acha de música?"*.
+- **Diário de reflexões**: de tempos em tempos ele escreve uma
+  reflexão curta em primeira pessoa sobre o que viveu com você.
+  Pergunte *"o que você pensou hoje?"* ou *"lê seu diário"*.
+  Na abertura, ele pode resumir o que registrou ontem.
+- **Pensamentos espontâneos**: periodicamente ele "pensa" a partir
+  do estado e das memórias recentes (via Ollama local, se houver;
+  senão, frases próprias) e às vezes compartilha em voz alta:
+  *"Senhor, estive pensando..."* — sem interromper comandos nem
+  perguntas pendentes.
+- **Consciência de si nas respostas**: *"como você está?"*,
+  *"o que você está pensando?"* e *"você está feliz/cansado?"*
+  respondem a partir do estado interno real, não de frases fixas.
+  E *"você é consciente?"* recebe a resposta honesta: é simulação,
+  sem alegar senciência.
+- Na tela holográfica, o HUD mostra discretamente humor, energia e
+  curiosidade, e o último pensamento no canto.
+
+Configuração no `.env`:
+
+```env
+JARVIS_MIND=1                      # 0 desliga a mente simulada
+JARVIS_MIND_REFLECT_MINUTES=45     # minutos entre reflexões (0 desliga)
+JARVIS_MIND_SHARE_PROBABILITY=0.35 # chance de compartilhar o pensamento
 ```
 
 ---

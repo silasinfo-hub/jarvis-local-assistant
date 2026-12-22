@@ -2,10 +2,11 @@ import logging
 import queue
 import threading
 
-from core.brain import comment_on_answer
+from core.brain import comment_on_answer, think
 from core.config import load_settings, load_commands
 from core.listener import listen_command
 from core.memory import JarvisMemory
+from core.mind import Mind
 from core.questions import QuestionEngine
 from core.router import route_command
 from core.runtime import setup_logging
@@ -57,6 +58,19 @@ def main():
         comment_fn=comment_on_answer,
     )
 
+    # Mente simulada: estado interno, diário e pensamentos
+    # espontâneos (simulação de vida interior, não consciência real).
+    mind = Mind(
+        memory=memory,
+        enabled=settings.mind_enabled,
+        reflect_minutes=settings.mind_reflect_minutes,
+        share_probability=settings.mind_share_probability,
+        think_fn=think,
+    )
+
+    def push_mind():
+        ui("mind", mind.hud_state())
+
     def speak(text: str) -> None:
         print(f"[JARVIS] {text}")
         ui("status", "respondendo")
@@ -76,6 +90,8 @@ def main():
             if cleaned not in {"parar escuta", "encerrar", "sair"}:
                 comment = questions.answer_pending(cleaned)
                 if comment is not None:
+                    mind.note_answer(cleaned)
+                    push_mind()
                     speak(comment)
                     return True
             if cleaned in {"parar escuta", "encerrar", "sair"}:
@@ -94,7 +110,9 @@ def main():
                 m365_tenant=settings.m365_tenant,
                 m365_sharepoint_url=settings.m365_sharepoint_url,
                 backup_dir=settings.memory_backup_dir,
+                mind=mind,
             )
+            push_mind()
             # Ocasionalmente emenda uma pergunta de continuação.
             followup = questions.maybe_followup()
             if followup is not None:
@@ -127,6 +145,21 @@ def main():
         é aceita sem wake word dentro da janela da pergunta.
         """
         while not stopped.wait(20):
+            # Reflexão da mente simulada no mesmo loop, sem duplicar
+            # threads: pensa em silêncio e só compartilha às vezes,
+            # nunca com pergunta pendente nem interrompendo comandos.
+            reflection = mind.maybe_reflect()
+            if reflection is not None:
+                thought, share = reflection
+                push_mind()
+                if share and not questions.awaiting_answer():
+                    if lock.acquire(blocking=False):
+                        try:
+                            if not stopped.is_set():
+                                speak(thought)
+                        finally:
+                            lock.release()
+                continue
             question = questions.idle_question()
             if question is None:
                 continue
@@ -144,7 +177,11 @@ def main():
                      daemon=True).start()
 
     ui("status", "ouvindo")
+    push_mind()
     greeting, opening_question = questions.greeting_text()
+    yesterday = mind.opening_reflection()
+    if yesterday:
+        greeting = f"{greeting} {yesterday}"
     ui("responded", greeting)
     speaker.say(greeting)
     if opening_question is not None:
