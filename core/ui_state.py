@@ -42,6 +42,20 @@ class UiState:
     last_heard: str = ""
     last_response: str = ""
     history: list[tuple[str, str]] = field(default_factory=list)
+    # Mente simulada (core/mind.py): indicadores discretos no HUD.
+    mind: dict = field(default_factory=dict)
+
+    def set_mind(self, mind: dict) -> None:
+        if isinstance(mind, dict):
+            self.mind = mind
+
+    def mind_line(self) -> str:
+        """Linha discreta do HUD: humor/energia/curiosidade."""
+        if not self.mind:
+            return ""
+        return (f"humor {self.mind.get('mood', '—')} · "
+                f"energia {self.mind.get('energy', '—')} · "
+                f"curiosidade {self.mind.get('curiosity', '—')}")
 
     def set_status(self, status: str) -> None:
         if status in STATUS_LABELS:

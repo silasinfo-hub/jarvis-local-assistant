@@ -91,6 +91,16 @@ def comment_on_answer(question: str, answer: str) -> str | None:
     )
 
 
+def think(prompt: str) -> str | None:
+    """Pensamento/reflexão da mente simulada via IA local, se houver.
+
+    Devolve None sem Ollama; quem chama (core/mind.py) usa os
+    templates embutidos. O prompt já instrui honestidade: vida
+    interior simulada, sem alegar consciência real.
+    """
+    return ask_ollama(prompt, timeout=20.0)
+
+
 def converse(text: str, search_fn=None) -> str:
     """Responde conversa livre: IA local, embutidas ou busca web."""
     clean = text.strip().lower().strip(" .!?")

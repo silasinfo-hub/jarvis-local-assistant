@@ -41,6 +41,12 @@ class Settings:
     question_idle_minutes: float = 30
     # Chance (0 a 1) de emendar uma pergunta após responder.
     question_followup_probability: float = 0.25
+    # Mente simulada: estado interno, diário e pensamentos espontâneos.
+    mind_enabled: bool = True
+    # Minutos entre reflexões/pensamentos espontâneos (0 desliga).
+    mind_reflect_minutes: float = 45
+    # Chance (0 a 1) de compartilhar um pensamento em voz alta.
+    mind_share_probability: float = 0.35
 
 
 def _ui_enabled() -> bool:
@@ -130,6 +136,11 @@ def load_settings(project_root: Path = PROJECT_ROOT) -> Settings:
             0.0, _float_env("JARVIS_QUESTION_IDLE_MINUTES", 30)),
         question_followup_probability=min(1.0, max(
             0.0, _float_env("JARVIS_QUESTION_FOLLOWUP_PROBABILITY", 0.25))),
+        mind_enabled=_bool_env("JARVIS_MIND", True),
+        mind_reflect_minutes=max(
+            0.0, _float_env("JARVIS_MIND_REFLECT_MINUTES", 45)),
+        mind_share_probability=min(1.0, max(
+            0.0, _float_env("JARVIS_MIND_SHARE_PROBABILITY", 0.35))),
     )
 
 

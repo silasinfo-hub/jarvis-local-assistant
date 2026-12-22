@@ -355,6 +355,16 @@ class JarvisWindow:
         canvas.create_line(cx - 150, 86, cx + 150, 86, fill=ACCENT_DIM, width=2)
         glow_text(cx, 112, self.state.status_label.upper(), color,
                   ("Segoe UI", 17, "bold"))
+        # Mente simulada: indicadores discretos + último pensamento.
+        mind_line = self.state.mind_line()
+        if mind_line:
+            canvas.create_text(cx, 140, text=mind_line, fill=MUTED,
+                               font=("Segoe UI", 12))
+        thought = (self.state.mind or {}).get("thought")
+        if thought:
+            canvas.create_text(44, 44, text=f"💭 {thought}", fill=MUTED,
+                               font=("Segoe UI", 12, "italic"),
+                               anchor="nw", width=width // 3)
         heard = self.state.last_heard or "—"
         canvas.create_text(cx, height - 176, text=f"Você: {heard}",
                            fill=MUTED, font=("Segoe UI", 16),
@@ -393,6 +403,8 @@ class JarvisWindow:
                     self.state.heard(payload)
                 elif kind == "responded":
                     self.state.responded(payload)
+                elif kind == "mind":
+                    self.state.set_mind(payload)
         except queue.Empty:
             pass
         self.root.after(120, self._poll_events)

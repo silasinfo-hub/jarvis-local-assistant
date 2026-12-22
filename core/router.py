@@ -4,6 +4,7 @@ import webbrowser
 
 from core.brain import converse
 from core.memory import DEFAULT_MEMORY_DB, JarvisMemory
+from core.mind import Mind, mind_response
 from core.web_search import search_web
 from skills.browser_actions import open_browser, open_site, search_in_browser
 from skills.code_fixer import apply_fix, propose_fix, resolve_project_file
@@ -212,6 +213,7 @@ def _route(
     m365_tenant: str | None = None,
     m365_sharepoint_url: str | None = None,
     backup_dir: str | None = None,
+    mind: Mind | None = None,
 ) -> str:
     if pending is None:
         pending = _PENDING
@@ -224,6 +226,18 @@ def _route(
     if m365_sharepoint_url is None:
         m365_sharepoint_url = os.getenv("M365_SHAREPOINT_URL", "").strip() or None
     clean = text.strip().lower().strip(" .")
+
+    # Mente simulada: toda interação mexe no estado interno; comandos
+    # sobre ela ("como você está?", "o que você está pensando?",
+    # diário, gostos, consciência) respondem a partir desse estado.
+    if mind is None:
+        mind = Mind(memory=memory,
+                    enabled=os.getenv("JARVIS_MIND", "1").strip().lower()
+                    not in {"0", "false", "nao", "não", "off"})
+    mind.note_interaction(text)
+    mind_answer = mind_response(mind, text)
+    if mind_answer is not None:
+        return mind_answer
 
     # ------------------------------------------- confirmação pendente
     # Correção de código e restauração da memória NUNCA são aplicadas
@@ -427,6 +441,7 @@ def route_command(
     m365_tenant: str | None = None,
     m365_sharepoint_url: str | None = None,
     backup_dir: str | None = None,
+    mind: Mind | None = None,
 ) -> str:
     """Roteia um comando de voz e registra a interação na memória.
 
@@ -458,6 +473,7 @@ def route_command(
             m365_tenant=m365_tenant,
             m365_sharepoint_url=m365_sharepoint_url,
             backup_dir=backup_dir,
+            mind=mind,
         )
         memory.log_interaction(text, response)
         return response
