@@ -17,7 +17,8 @@ def test_empty_command():
 
 
 def test_unknown_command():
-    assert "comando não reconhecido" in route_command("contar uma piada", COMMANDS)
+    # Conversa livre cai no cérebro: piada tem resposta embutida.
+    assert "senhor" in route_command("contar uma piada", COMMANDS)
 
 
 def test_open_unknown_app():
