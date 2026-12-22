@@ -28,6 +28,7 @@
 - [Tela Intuitiva (Segundo Monitor)](#-tela-intuitiva-segundo-monitor)
 - [Ele Também Faz Perguntas](#-ele-também-faz-perguntas)
 - [Uma Mente que Pensa](#-uma-mente-que-pensa)
+- [Ele Também Codifica](#-ele-também-codifica)
 - [Stack Tecnológica](#-stack-tecnológica)
 - [Setup Local](#-setup-local)
 - [Variáveis de Ambiente](#-variáveis-de-ambiente)
@@ -57,6 +58,7 @@ Ele foi pensado para acelerar a rotina diária de desenvolvimento e suporte téc
 - [x] **Consulta na internet:** pesquisa via DuckDuckGo (sem chave de API) quando você pede, com resposta falada
 - [x] **Navegador sob comando:** abre sites ditados e pesquisas no navegador padrão, sem controlar mouse/teclado
 - [x] **Correção de código com permissão:** propõe ajustes simples em arquivos Python e só aplica após você confirmar, com backup
+- [x] **Codifica de verdade:** *"cria um script que..."* gera código com a IA local (Ollama), mostra prévia na tela e só salva/executa com a sua confirmação
 - [x] **Microsoft 365 sob comando:** abre SharePoint, Exchange/Outlook e o Microsoft 365 no seu navegador, onde você faz login com a sua conta
 - [x] **Voz estilo Jarvis:** voz masculina calma e formal, estilo mordomo, com respostas educadas ("Pois não, senhor.")
 - [x] **Instalador para Windows:** instala tudo e configura a inicialização automática ao ligar/logar, sem janela de terminal
@@ -97,6 +99,7 @@ jarvis-local-assistant/
 │   ├── app_launcher.py        # Abertura de apps e pastas configuradas
 │   ├── browser_actions.py     # Abrir sites/pesquisas no navegador (webbrowser)
 │   ├── code_fixer.py          # Correção de código proposta, só com confirmação
+│   ├── code_writer.py         # Codifica com IA local: prévia, confirmação, execução segura
 │   ├── m365_actions.py        # Abrir SharePoint/Exchange/Microsoft 365 no navegador
 │   └── script_runner.py       # Execução segura de scripts autorizados
 ├── config/
@@ -464,6 +467,61 @@ JARVIS_MIND_SHARE_PROBABILITY=0.35 # chance de compartilhar o pensamento
 
 ---
 
+## 💻 Ele Também Codifica
+
+O Jarvis escreve código de verdade a partir do seu pedido, usando a
+IA local (Ollama) — com confirmação em cada etapa, como um bom
+mordomo:
+
+- *"Jarvis, cria um script que faz backup da pasta Documentos"*
+- *"Jarvis, escreve um programa que lista os arquivos grandes do disco"*
+- *"Jarvis, cria um arquivo chamado relatorio.py que soma as vendas"*
+- *"Jarvis, faz um código em HTML que mostra um relógio"* (também
+  entende JavaScript, PowerShell e .bat quando você pede explicitamente;
+  o padrão é Python)
+
+Como funciona:
+
+1. Ele gera o código com a IA local, valida a sintaxe Python antes de
+   propor e, se estiver inválida, pede autocorreção ao modelo
+   (até 2 tentativas), relatando o que houve.
+2. A **prévia aparece na tela holográfica** (arquivo, linguagem,
+   nº de linhas e primeiras linhas) e ele resume por voz.
+   **Nada é salvo ainda**: diga *"confirma"* para salvar ou
+   *"cancela"* para descartar.
+3. Salva na pasta segura `~/JarvisProjetos` (configurável), sem
+   sobrescrever arquivo existente em silêncio — gera nome novo
+   (`nome_2.py`) ou, numa correção confirmada, faz backup `.bak`.
+4. Depois de salvar, ele pergunta: *"Quer que eu execute para
+   testar, senhor?"* — **execução só com outra confirmação**, com
+   timeout e saída mostrada na tela. Se der erro, ele oferece
+   corrigir: propõe a nova versão e você confirma de novo.
+5. Ele registra no diário da mente que criou um programa — e pode
+   refletir sobre isso depois.
+
+Segurança e limites honestos:
+
+- Padrões obviamente destrutivos no código gerado são **bloqueados
+  com explicação**: formatar disco, apagar pastas do sistema, baixar
+  e executar código da internet, mexer em senhas/credenciais.
+- **Sem Ollama, ele não finge que codificou**: avisa que precisa da
+  IA local e orienta instalar (`ollama.com/download` +
+  `ollama pull llama3.2:3b`).
+- O modelo local é pequeno: ótimo para **scripts e programas
+  pequenos**; projetos grandes continuam precisando de você
+  (e de assistentes maiores). Revise o código antes de confiar
+  nele em algo importante.
+
+Configuração no `.env`:
+
+```env
+JARVIS_CODER=1              # 0 desliga a capacidade de codificar
+JARVIS_CODE_DIR=~/JarvisProjetos  # pasta segura do código gerado
+JARVIS_CODE_RUN_TIMEOUT=30  # timeout (s) ao executar para testar
+```
+
+---
+
 ## 🧰 Stack Tecnológica
 
 - **Linguagem:** Python 3.11+
@@ -515,6 +573,9 @@ Copie `.env.example` para `.env` e ajuste os valores:
 | `M365_SHAREPOINT_URL` | URL direta do SharePoint da empresa; opcional, tem prioridade sobre o tenant |
 | `JARVIS_UI` | Tela intuitiva: `1` ligada, `0` desligada (sem definir: ligada no Windows) |
 | `JARVIS_UI_POSITION` | Tamanho/posição da janela, ex.: `1200x800+1920+0` (segundo monitor) |
+| `JARVIS_CODER` | Codificar com IA local: `1` ligado (padrão), `0` desligado |
+| `JARVIS_CODE_DIR` | Pasta segura do código gerado (padrão `~/JarvisProjetos`) |
+| `JARVIS_CODE_RUN_TIMEOUT` | Timeout em segundos ao executar programa gerado (padrão `30`) |
 
 ---
 

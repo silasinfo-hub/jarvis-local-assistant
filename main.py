@@ -47,6 +47,10 @@ def main():
 
     lock = threading.Lock()
     stopped = threading.Event()
+    # Propostas aguardando confirmação (correção, restauração, código
+    # gerado): compartilhado com o roteador para a tela saber quando
+    # não emendar pergunta de continuação.
+    pending: dict = {}
 
     # Perguntas espontâneas: o Jarvis também puxa conversa (abertura,
     # continuação ocasional e ociosidade), sem interromper comandos.
@@ -107,14 +111,20 @@ def main():
                 commands,
                 memory=memory,
                 projects_dir=settings.projects_dir,
+                pending=pending,
                 m365_tenant=settings.m365_tenant,
                 m365_sharepoint_url=settings.m365_sharepoint_url,
                 backup_dir=settings.memory_backup_dir,
                 mind=mind,
+                code_dir=settings.code_dir,
+                coder_enabled=settings.coder_enabled,
+                code_run_timeout=settings.code_run_timeout,
+                preview_fn=lambda text: ui("code_preview", text),
             )
             push_mind()
-            # Ocasionalmente emenda uma pergunta de continuação.
-            followup = questions.maybe_followup()
+            # Ocasionalmente emenda uma pergunta de continuação — mas
+            # nunca com proposta aguardando "confirma"/"cancela".
+            followup = None if pending else questions.maybe_followup()
             if followup is not None:
                 response = f"{response} {followup.text}"
             speak(response)
