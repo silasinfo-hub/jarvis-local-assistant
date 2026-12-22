@@ -30,7 +30,9 @@ class JarvisMemory:
         self.db_path = db_path
         if db_path != ":memory:":
             Path(db_path).parent.mkdir(parents=True, exist_ok=True)
-        self._conn = sqlite3.connect(db_path)
+        # check_same_thread=False: comandos digitados rodam em outra
+        # thread; o acesso é serializado pelo lock do main.
+        self._conn = sqlite3.connect(db_path, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
         self._create_tables()
 
@@ -116,7 +118,10 @@ class JarvisMemory:
 
     def summary_for_user(self) -> str:
         """Resumo falável do que o Jarvis aprendeu sobre o usuário."""
-        facts = self.all_facts()
+        # Chaves começando com "_" são estado interno (ex.: perguntas
+        # recentes), não fatos sobre o usuário.
+        facts = [f for f in self.all_facts()
+                 if not (f["key"] or "").startswith("_")]
         if not facts:
             return (
                 "Ainda não aprendi nada sobre o senhor. "

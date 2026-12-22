@@ -2,6 +2,7 @@ import os
 import re
 import webbrowser
 
+from core.brain import converse
 from core.memory import DEFAULT_MEMORY_DB, JarvisMemory
 from core.web_search import search_web
 from skills.browser_actions import open_browser, open_site, search_in_browser
@@ -411,7 +412,8 @@ def _route(
                 return run_allowed_script(script_name, commands["scripts"][script_name])
         return "Perdão, senhor. Script não encontrado na lista permitida."
 
-    return f"Perdão, senhor, comando não reconhecido: {text}"
+    # Conversa livre: IA local (Ollama), respostas embutidas ou busca.
+    return converse(text, search_fn=search_fn)
 
 
 def route_command(

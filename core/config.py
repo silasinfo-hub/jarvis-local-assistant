@@ -35,6 +35,12 @@ class Settings:
     # Tela intuitiva (segundo monitor): ligada por padrão no Windows.
     ui_enabled: bool = True
     ui_position: str | None = None
+    # Perguntas espontâneas: o Jarvis também puxa conversa.
+    questions_enabled: bool = True
+    # Minutos de ociosidade até uma pergunta espontânea (0 desliga).
+    question_idle_minutes: float = 30
+    # Chance (0 a 1) de emendar uma pergunta após responder.
+    question_followup_probability: float = 0.25
 
 
 def _ui_enabled() -> bool:
@@ -51,6 +57,25 @@ def _ui_enabled() -> bool:
 def _optional_int(name: str) -> int | None:
     value = os.getenv(name, "").strip()
     return int(value) if value else None
+
+
+def _bool_env(name: str, default: bool) -> bool:
+    value = os.getenv(name, "").strip().lower()
+    if value in {"1", "true", "sim", "on"}:
+        return True
+    if value in {"0", "false", "nao", "não", "off"}:
+        return False
+    return default
+
+
+def _float_env(name: str, default: float) -> float:
+    value = os.getenv(name, "").strip().replace(",", ".")
+    if not value:
+        return default
+    try:
+        return float(value)
+    except ValueError:
+        return default
 
 
 def resolve_project_path(value: str, project_root: Path = PROJECT_ROOT) -> str:
@@ -100,6 +125,11 @@ def load_settings(project_root: Path = PROJECT_ROOT) -> Settings:
         m365_sharepoint_url=os.getenv("M365_SHAREPOINT_URL", "").strip() or None,
         ui_enabled=_ui_enabled(),
         ui_position=os.getenv("JARVIS_UI_POSITION", "").strip() or None,
+        questions_enabled=_bool_env("JARVIS_QUESTIONS", True),
+        question_idle_minutes=max(
+            0.0, _float_env("JARVIS_QUESTION_IDLE_MINUTES", 30)),
+        question_followup_probability=min(1.0, max(
+            0.0, _float_env("JARVIS_QUESTION_FOLLOWUP_PROBABILITY", 0.25))),
     )
 
 

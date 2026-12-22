@@ -15,6 +15,10 @@ def listen_command(language: str = "pt-BR", debug: bool = False) -> str | None:
         return text
     except (sr.WaitTimeoutError, sr.UnknownValueError):
         return None
+    except OSError:
+        # Microfone ocupado/instável: espera e tenta de novo no loop,
+        # sem derrubar o assistente.
+        return None
     except sr.RequestError as exc:
         if debug:
             print(f"[WARN] Falha no serviço de transcrição: {exc}")
