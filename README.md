@@ -26,6 +26,7 @@
 - [Microsoft 365 (SharePoint e Exchange)](#-microsoft-365-sharepoint-e-exchange)
 - [Instalação e Inicialização Automática no Windows](#-instalação-e-inicialização-automática-no-windows)
 - [Tela Intuitiva (Segundo Monitor)](#-tela-intuitiva-segundo-monitor)
+- [Ele Também Faz Perguntas](#-ele-também-faz-perguntas)
 - [Stack Tecnológica](#-stack-tecnológica)
 - [Setup Local](#-setup-local)
 - [Variáveis de Ambiente](#-variáveis-de-ambiente)
@@ -387,6 +388,37 @@ Comportamento e limites:
 - A detecção de monitores não é perfeita em todo arranjo: se a posição
   configurada não cair onde você quer, arraste a janela manualmente e
   ajuste o `JARVIS_UI_POSITION`.
+
+---
+
+## 💬 Ele Também Faz Perguntas
+
+O Jarvis não só escuta: ele também puxa conversa, sem ser interruptivo.
+
+- **Pergunta de abertura** — ao iniciar, ele cumprimenta pelo período do
+  dia e faz uma pergunta (ex.: *"Bom dia, senhor. Já tomou café, senhor?
+  Como está a energia para hoje?"*).
+- **Pergunta de continuação** — depois de responder um comando, de vez
+  em quando ele emenda uma pergunta (chance configurável, padrão 25%).
+- **Pergunta por ociosidade** — se ficar um tempo sem interação (padrão
+  30 minutos), ele mesmo faz uma pergunta, falada e mostrada na tela.
+  Ele nunca interrompe enquanto está ouvindo, falando ou processando.
+- As perguntas variam por contexto (manhã, tarde, noite, trabalho,
+  projetos, fim de semana) e as últimas 10 ficam guardadas na memória
+  para não repetir em seguida.
+- **Responder é simples:** a sua próxima fala (voz ou campo digitado)
+  vira a resposta, sem precisar dizer "Jarvis" — janela de 5 minutos.
+  Ele registra o humor do dia na memória e comenta de forma natural
+  (via Ollama local, se disponível). Se você ignorar e der um comando,
+  o comando vence e a pergunta é descartada.
+
+Configuração no `.env`:
+
+```env
+JARVIS_QUESTIONS=1                        # 0 desliga todas as perguntas
+JARVIS_QUESTION_IDLE_MINUTES=30           # minutos de ociosidade (0 desliga)
+JARVIS_QUESTION_FOLLOWUP_PROBABILITY=0.25 # chance de pergunta de continuação
+```
 
 ---
 

@@ -1,8 +1,12 @@
 import logging
+import queue
+import threading
 
+from core.brain import comment_on_answer
 from core.config import load_settings, load_commands
 from core.listener import listen_command
 from core.memory import JarvisMemory
+from core.questions import QuestionEngine
 from core.router import route_command
 from core.runtime import setup_logging
 from core.ui import start_ui
@@ -25,49 +29,143 @@ def main():
         language=settings.language,
     )
 
+    typed_commands: queue.Queue = queue.Queue()
     # Tela intuitiva (segundo monitor): roda em thread própria e recebe
     # eventos por fila, sem travar o reconhecimento de voz. Fechar a
-    # janela fecha só a tela; o assistente continua ouvindo.
-    ui_events = start_ui(geometry=settings.ui_position) if settings.ui_enabled else None
+    # janela fecha só a tela; o assistente continua ouvindo. O campo
+    # de texto da tela envia comandos digitados para esta fila.
+    ui_events = (
+        start_ui(geometry=settings.ui_position,
+                 on_command=typed_commands.put)
+        if settings.ui_enabled else None
+    )
 
     def ui(kind, payload):
         if ui_events is not None:
             ui_events.put((kind, payload))
 
+    lock = threading.Lock()
+    stopped = threading.Event()
+
+    # Perguntas espontâneas: o Jarvis também puxa conversa (abertura,
+    # continuação ocasional e ociosidade), sem interromper comandos.
+    questions = QuestionEngine(
+        memory=memory,
+        enabled=settings.questions_enabled,
+        idle_minutes=settings.question_idle_minutes,
+        followup_probability=settings.question_followup_probability,
+        comment_fn=comment_on_answer,
+    )
+
+    def speak(text: str) -> None:
+        print(f"[JARVIS] {text}")
+        ui("status", "respondendo")
+        ui("responded", text)
+        speaker.say(text)
+        ui("status", "ouvindo")
+
+    def handle(cleaned: str) -> bool:
+        """Executa um comando (falado ou digitado). False = encerrar."""
+        with lock:
+            questions.note_interaction()
+            ui("heard", cleaned)
+            ui("status", "pensando")
+            # Resposta a uma pergunta que o próprio Jarvis fez: vira
+            # conversa (registrada na memória), não comando. Se for
+            # comando, answer_pending devolve None e segue o fluxo.
+            if cleaned not in {"parar escuta", "encerrar", "sair"}:
+                comment = questions.answer_pending(cleaned)
+                if comment is not None:
+                    speak(comment)
+                    return True
+            if cleaned in {"parar escuta", "encerrar", "sair"}:
+                ui("responded",
+                   "Como desejar, senhor. Encerrando a escuta. Até logo.")
+                ui("status", "encerrado")
+                speaker.say(
+                    "Como desejar, senhor. Encerrando a escuta. Até logo.")
+                stopped.set()
+                return False
+            response = route_command(
+                cleaned,
+                commands,
+                memory=memory,
+                projects_dir=settings.projects_dir,
+                m365_tenant=settings.m365_tenant,
+                m365_sharepoint_url=settings.m365_sharepoint_url,
+                backup_dir=settings.memory_backup_dir,
+            )
+            # Ocasionalmente emenda uma pergunta de continuação.
+            followup = questions.maybe_followup()
+            if followup is not None:
+                response = f"{response} {followup.text}"
+            speak(response)
+            if followup is not None:
+                questions.confirm_asked(followup)
+            return True
+
+    def typed_worker():
+        while not stopped.is_set():
+            try:
+                text = typed_commands.get(timeout=0.5)
+            except queue.Empty:
+                continue
+            cleaned = text.lower().strip()
+            if settings.wake_word:
+                cleaned = cleaned.replace(settings.wake_word, "").strip()
+            if cleaned:
+                handle(cleaned)
+
+    threading.Thread(target=typed_worker, name="jarvis-typed",
+                     daemon=True).start()
+
+    def idle_worker():
+        """Pergunta espontânea após ociosidade, sem interromper nada.
+
+        Só fala se conseguir o lock (ninguém respondendo/falando no
+        momento); a escuta de voz continua em paralelo e a resposta
+        é aceita sem wake word dentro da janela da pergunta.
+        """
+        while not stopped.wait(20):
+            question = questions.idle_question()
+            if question is None:
+                continue
+            if not lock.acquire(blocking=False):
+                continue
+            try:
+                if stopped.is_set():
+                    break
+                speak(question.text)
+                questions.confirm_asked(question)
+            finally:
+                lock.release()
+
+    threading.Thread(target=idle_worker, name="jarvis-questions",
+                     daemon=True).start()
+
     ui("status", "ouvindo")
-    speaker.say("Pois não, senhor. Assistente local iniciado e às suas ordens.")
+    greeting, opening_question = questions.greeting_text()
+    ui("responded", greeting)
+    speaker.say(greeting)
+    if opening_question is not None:
+        questions.confirm_asked(opening_question)
     print(f"[INFO] Wake word: '{settings.wake_word}' | Idioma: {settings.language}")
 
-    while True:
+    while not stopped.is_set():
         text = listen_command(language=settings.language, debug=settings.debug)
         if not text:
             continue
-
         lowered = text.lower().strip()
         if settings.wake_word and settings.wake_word not in lowered:
-            continue
-
-        cleaned = lowered.replace(settings.wake_word, "").strip()
-        ui("heard", cleaned)
-        if cleaned in {"parar escuta", "encerrar", "sair"}:
-            ui("responded", "Como desejar, senhor. Encerrando a escuta. Até logo.")
-            ui("status", "encerrado")
-            speaker.say("Como desejar, senhor. Encerrando a escuta. Até logo.")
+            # Exceção segura: resposta imediata a uma pergunta que o
+            # próprio Jarvis acabou de fazer dispensa a wake word.
+            if not questions.awaiting_answer():
+                continue
+            cleaned = lowered
+        else:
+            cleaned = lowered.replace(settings.wake_word, "").strip()
+        if cleaned and not handle(cleaned):
             break
-
-        response = route_command(
-            cleaned,
-            commands,
-            memory=memory,
-            projects_dir=settings.projects_dir,
-            m365_tenant=settings.m365_tenant,
-            m365_sharepoint_url=settings.m365_sharepoint_url,
-            backup_dir=settings.memory_backup_dir,
-        )
-        print(f"[JARVIS] {response}")
-        ui("responded", response)
-        speaker.say(response)
-        ui("status", "ouvindo")
 
     logger.info("Jarvis encerrado pelo usuário.")
 
