@@ -365,6 +365,21 @@ class JarvisWindow:
             canvas.create_text(44, 44, text=f"💭 {thought}", fill=MUTED,
                                font=("Segoe UI", 12, "italic"),
                                anchor="nw", width=width // 3)
+        # Prévia de código gerado / saída de execução: painel à direita.
+        preview_lines = self.state.code_preview_lines()
+        if preview_lines:
+            panel_w = min(560, width // 2 - 60)
+            panel_x = width - 44 - panel_w
+            panel_y = 170
+            line_h = 19
+            panel_h = line_h * len(preview_lines) + 24
+            canvas.create_rectangle(
+                panel_x, panel_y, panel_x + panel_w, panel_y + panel_h,
+                fill="#0a1626", outline=ACCENT_DIM, width=1)
+            canvas.create_text(
+                panel_x + 14, panel_y + 12,
+                text="\n".join(preview_lines), fill=TEXT,
+                font=("Consolas", 11), anchor="nw", width=panel_w - 28)
         heard = self.state.last_heard or "—"
         canvas.create_text(cx, height - 176, text=f"Você: {heard}",
                            fill=MUTED, font=("Segoe UI", 16),
@@ -405,6 +420,8 @@ class JarvisWindow:
                     self.state.responded(payload)
                 elif kind == "mind":
                     self.state.set_mind(payload)
+                elif kind == "code_preview":
+                    self.state.set_code_preview(payload)
         except queue.Empty:
             pass
         self.root.after(120, self._poll_events)

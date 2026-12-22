@@ -85,6 +85,13 @@ _COMMAND_PREFIXES = (
     "abre", "abrir", "abra", "pesquisa", "pesquisar", "busca", "buscar",
     "lembra", "lembre", "guarda", "anota", "aprende", "esquece",
     "corrige", "corrigir", "faz backup", "restaura", "recupera",
+    # Confirmações e pedidos de código nunca são resposta a pergunta:
+    # há propostas aguardando "confirma"/"cancela" no roteador.
+    "confirma", "confirmo", "cancela", "cancelar", "descarta",
+    "cria um script", "cria um programa", "cria um código",
+    "cria um codigo", "cria um arquivo", "escreve um script",
+    "escreve um programa", "faz um script", "faz um programa",
+    "codifica", "codifique",
     "parar escuta", "encerrar", "sair", "que horas", "quanto é",
     "calcula", "conta uma piada", "conta piada",
 )

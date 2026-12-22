@@ -47,6 +47,13 @@ class Settings:
     mind_reflect_minutes: float = 45
     # Chance (0 a 1) de compartilhar um pensamento em voz alta.
     mind_share_probability: float = 0.35
+    # Codificar de verdade (skills/code_writer.py): gera código com a
+    # IA local, só salva/executa com confirmação do usuário.
+    coder_enabled: bool = True
+    # Pasta segura onde o código gerado é salvo. Padrão ~/JarvisProjetos.
+    code_dir: str = "~/JarvisProjetos"
+    # Timeout (segundos) ao executar um programa gerado para testar.
+    code_run_timeout: float = 30
 
 
 def _ui_enabled() -> bool:
@@ -141,6 +148,11 @@ def load_settings(project_root: Path = PROJECT_ROOT) -> Settings:
             0.0, _float_env("JARVIS_MIND_REFLECT_MINUTES", 45)),
         mind_share_probability=min(1.0, max(
             0.0, _float_env("JARVIS_MIND_SHARE_PROBABILITY", 0.35))),
+        coder_enabled=_bool_env("JARVIS_CODER", True),
+        code_dir=os.getenv("JARVIS_CODE_DIR", "").strip()
+        or "~/JarvisProjetos",
+        code_run_timeout=min(300.0, max(
+            1.0, _float_env("JARVIS_CODE_RUN_TIMEOUT", 30))),
     )
 
 

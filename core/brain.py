@@ -56,13 +56,14 @@ def _eval_math(expr: str):
     return ev(node)
 
 
-def ask_ollama(text: str, timeout: float = 60.0) -> str | None:
-    """Pergunta à IA local (Ollama). None se não estiver disponível."""
+def _ollama_generate(prompt: str, timeout: float = 60.0,
+                     num_predict: int = 160,
+                     temperature: float = 0.7) -> str | None:
     payload = json.dumps({
         "model": OLLAMA_MODEL,
-        "prompt": f"{_SYSTEM_PROMPT}\n\nUsuário: {text}\nJarvis:",
+        "prompt": prompt,
         "stream": False,
-        "options": {"temperature": 0.7, "num_predict": 160},
+        "options": {"temperature": temperature, "num_predict": num_predict},
     }).encode("utf-8")
     request = urllib.request.Request(
         f"{OLLAMA_URL}/api/generate", data=payload,
@@ -74,6 +75,23 @@ def ask_ollama(text: str, timeout: float = 60.0) -> str | None:
         return answer or None
     except Exception:
         return None
+
+
+def ask_ollama(text: str, timeout: float = 60.0) -> str | None:
+    """Pergunta à IA local (Ollama). None se não estiver disponível."""
+    return _ollama_generate(
+        f"{_SYSTEM_PROMPT}\n\nUsuário: {text}\nJarvis:", timeout=timeout)
+
+
+def generate_code(prompt: str, timeout: float = 120.0) -> str | None:
+    """Gera código com a IA local (skills/code_writer.py).
+
+    Sem o prompt de conversa e com espaço para programas inteiros;
+    temperatura baixa para código mais previsível. None sem Ollama —
+    quem chama explica honestamente que precisa da IA local.
+    """
+    return _ollama_generate(prompt, timeout=timeout, num_predict=1200,
+                            temperature=0.2)
 
 
 def comment_on_answer(question: str, answer: str) -> str | None:

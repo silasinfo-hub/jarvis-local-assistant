@@ -44,6 +44,15 @@ class UiState:
     history: list[tuple[str, str]] = field(default_factory=list)
     # Mente simulada (core/mind.py): indicadores discretos no HUD.
     mind: dict = field(default_factory=dict)
+    # Prévia de código gerado / saída de execução (skills/code_writer.py).
+    code_preview: str = ""
+
+    def set_code_preview(self, text: str) -> None:
+        self.code_preview = (text or "").strip()
+
+    def code_preview_lines(self, limit: int = 14) -> list[str]:
+        lines = self.code_preview.splitlines()
+        return [line[:72] for line in lines[:limit]]
 
     def set_mind(self, mind: dict) -> None:
         if isinstance(mind, dict):

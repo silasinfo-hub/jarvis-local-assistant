@@ -285,6 +285,30 @@ class Mind:
         if changed:
             self._save_json(_PREFS_KEY, prefs)
 
+    def note_created_program(self, filename: str, description: str,
+                             now: datetime | None = None) -> None:
+        """Registra no diário que criou um programa (skills/code_writer).
+
+        A mente pode refletir sobre isso depois; criar algo sobe o
+        humor e a curiosidade um pouco.
+        """
+        if not self.enabled:
+            return
+        now = now or self.clock()
+        self.tick(now)
+        s = self._state
+        s.mood = _clamp(s.mood + 4)
+        s.curiosity = _clamp(s.curiosity + 3)
+        self._save_state()
+        entries = self.diary()
+        entries.append({
+            "date": f"{now:%Y-%m-%d}", "time": f"{now:%H:%M}",
+            "text": (f"Hoje criei um programa para o senhor: {filename}, "
+                     f"que {description}. Gosto de construir coisas "
+                     "úteis com ele."),
+        })
+        self._save_json(_DIARY_KEY, entries[-DIARY_LIMIT:])
+
     # ------------------------------------------------------------ reflexões
     def _recent_context(self) -> dict:
         context = {"interactions": [], "user_mood": "", "name": ""}

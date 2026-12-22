@@ -2,12 +2,21 @@ import os
 import re
 import webbrowser
 
-from core.brain import converse
+from core.brain import converse, generate_code
 from core.memory import DEFAULT_MEMORY_DB, JarvisMemory
 from core.mind import Mind, mind_response
 from core.web_search import search_web
 from skills.browser_actions import open_browser, open_site, search_in_browser
 from skills.code_fixer import apply_fix, propose_fix, resolve_project_file
+from skills.code_writer import (
+    BlockedCode,
+    default_code_dir,
+    generate_proposal,
+    parse_code_request,
+    propose_fix_for_error,
+    run_saved,
+    save_proposal,
+)
 from skills.m365_actions import (
     open_microsoft_365,
     open_outlook,
@@ -161,6 +170,17 @@ _OUTLOOK_SEARCH_PREFIXES = (
 _CONFIRM_WORDS = {"confirma", "confirmo", "sim aplica", "sim, aplica", "aplica", "pode aplicar"}
 _CANCEL_WORDS = {"cancela", "cancelar", "não aplica", "nao aplica", "descarta"}
 
+# Codificar (skills/code_writer.py): salvar e executar código gerado
+# também só com confirmação explícita, em etapas separadas.
+_CODE_SAVE_CONFIRM = _CONFIRM_WORDS | {
+    "sim", "pode", "salva", "pode salvar", "sim salva", "sim, salva"}
+_CODE_RUN_CONFIRM = _CONFIRM_WORDS | {
+    "sim", "pode", "executa", "executar", "roda", "rodar", "testa",
+    "pode executar", "pode rodar", "pode testar", "sim executa"}
+_CODE_CANCEL = _CANCEL_WORDS | {
+    "não", "nao", "não precisa", "nao precisa", "deixa", "deixa pra lá",
+    "não executa", "nao executa", "não salva", "nao salva"}
+
 # Backup/restauração da memória. Restaurar NUNCA sobrescreve sem
 # confirmação: segue o mesmo padrão da correção de código (proposta
 # pendente + "confirma"/"cancela"), com backup do estado atual antes.
@@ -214,9 +234,28 @@ def _route(
     m365_sharepoint_url: str | None = None,
     backup_dir: str | None = None,
     mind: Mind | None = None,
+    code_dir: str | None = None,
+    coder_enabled: bool | None = None,
+    code_generate_fn=None,
+    code_run_timeout: float | None = None,
+    preview_fn=None,
 ) -> str:
     if pending is None:
         pending = _PENDING
+    if code_dir is None:
+        code_dir = str(default_code_dir())
+    if coder_enabled is None:
+        coder_enabled = os.getenv("JARVIS_CODER", "1").strip().lower() \
+            not in {"0", "false", "nao", "não", "off"}
+    if code_generate_fn is None:
+        code_generate_fn = generate_code
+    if code_run_timeout is None:
+        try:
+            code_run_timeout = float(
+                os.getenv("JARVIS_CODE_RUN_TIMEOUT", "30").replace(",", "."))
+        except ValueError:
+            code_run_timeout = 30.0
+        code_run_timeout = min(300.0, max(1.0, code_run_timeout))
     if backup_dir is None:
         backup_dir = os.getenv("MEMORY_BACKUP_DIR", "").strip() or None
     if projects_dir is None:
@@ -266,6 +305,102 @@ def _route(
             "decisão. Diga 'confirma' para restaurar ou 'cancela' para descartar."
         )
 
+    # ------------------------------------------- codificar: etapas
+    # Salvar, executar e corrigir código gerado são confirmações
+    # separadas; nada acontece sem o "confirma" do usuário.
+    def _show_preview(text_preview: str) -> None:
+        print(text_preview)  # prévia completa no terminal/tela
+        if preview_fn is not None:
+            preview_fn(text_preview)
+
+    if "code_proposal" in pending:
+        if clean in _CODE_SAVE_CONFIRM:
+            proposal = pending.pop("code_proposal")
+            saved = save_proposal(proposal, code_dir)
+            mind.note_created_program(
+                saved.name, proposal.request.description)
+            if proposal.language == "html":
+                return (
+                    f"Salvo, senhor: {saved}. É uma página HTML, então "
+                    "não executo aqui — é só abrir o arquivo no navegador "
+                    "para ver o resultado.")
+            pending["code_run"] = (saved, proposal)
+            return (
+                f"Salvo, senhor: {saved}. Quer que eu execute para "
+                "testar? Diga 'confirma' para executar ou 'cancela' "
+                "para deixar só salvo.")
+        if clean in _CODE_CANCEL:
+            proposal = pending.pop("code_proposal")
+            return (f"Pois não, senhor. Código de {proposal.filename} "
+                    "descartado, nada foi salvo.")
+        return (
+            "Perdão, senhor, há um código aguardando sua decisão. "
+            "Diga 'confirma' para salvar ou 'cancela' para descartar.")
+
+    if "code_run" in pending:
+        if clean in _CODE_RUN_CONFIRM:
+            saved, proposal = pending.pop("code_run")
+            result = run_saved(saved, proposal.language,
+                               timeout=code_run_timeout)
+            shown = result.output.strip() or result.error.strip()
+            if shown:
+                _show_preview(f"▶ {saved.name}\n{shown}")
+            if result.ok:
+                spoken = (f"Executado com sucesso, senhor. "
+                          f"{saved.name} rodou sem erros.")
+                if result.output.strip():
+                    spoken += (" A saída está na tela: "
+                               f"{result.output.strip()[:200]}")
+                return spoken
+            pending["code_fix_offer"] = (saved, proposal, result)
+            reason = ("o tempo esgotou" if result.timed_out
+                      else "deu erro")
+            return (
+                f"Executei, senhor, mas {reason}. O detalhe está na "
+                "tela. Quer que eu tente corrigir o código? Diga "
+                "'confirma' para eu propor a correção ou 'cancela' "
+                "para deixar como está.")
+        if clean in _CODE_CANCEL:
+            saved, _proposal = pending.pop("code_run")
+            return (f"Pois não, senhor. {saved.name} fica só salvo, "
+                    "sem executar.")
+        return (
+            "Perdão, senhor, o programa salvo aguarda sua decisão. "
+            "Diga 'confirma' para executar e testar ou 'cancela' "
+            "para não executar.")
+
+    if "code_fix_offer" in pending:
+        if clean in _CODE_SAVE_CONFIRM:
+            saved, proposal, result = pending.pop("code_fix_offer")
+            error = result.error.strip() or result.output.strip() \
+                or "erro de execução sem mensagem"
+            try:
+                fixed = propose_fix_for_error(
+                    proposal, error, code_generate_fn)
+            except BlockedCode as blocked:
+                return (
+                    "Perdão, senhor, a correção gerada tentava "
+                    f"{blocked.reason}, então bloqueei e não alterei "
+                    f"nada. {saved.name} continua como estava.")
+            if fixed is None:
+                return (
+                    "Perdão, senhor, não consegui falar com a IA local "
+                    "para corrigir agora. O arquivo continua salvo "
+                    f"como estava: {saved}.")
+            pending["code_proposal"] = fixed
+            _show_preview(fixed.preview_text())
+            return (
+                "Proponho esta correção, senhor — a prévia está na "
+                f"tela. {fixed.summary()}")
+        if clean in _CODE_CANCEL:
+            saved, _proposal, _result = pending.pop("code_fix_offer")
+            return (f"Pois não, senhor. {saved.name} fica como está, "
+                    "sem correção.")
+        return (
+            "Perdão, senhor, aguardo sua decisão sobre corrigir o "
+            "código. Diga 'confirma' para eu propor a correção ou "
+            "'cancela' para deixar como está.")
+
     if "proposal" in pending:
         if clean in _CONFIRM_WORDS:
             proposal = pending.pop("proposal")
@@ -306,6 +441,37 @@ def _route(
             f"{saved.parent.name}/{saved.name}. É só copiar esse arquivo "
             "para levar minha memória para outro computador."
         )
+
+    # ------------------------------------------------- codificar de verdade
+    code_request = parse_code_request(text)
+    if code_request is not None:
+        if not coder_enabled:
+            return (
+                "Perdão, senhor, minha capacidade de codificar está "
+                "desligada na configuração (JARVIS_CODER=0).")
+        try:
+            proposal = generate_proposal(code_request, code_generate_fn)
+        except BlockedCode as blocked:
+            return (
+                "Perdão, senhor, o código gerado tentava "
+                f"{blocked.reason}, então bloqueei por segurança e não "
+                "salvei nada. Posso tentar uma versão segura do pedido, "
+                "se o senhor reformular.")
+        if proposal is None:
+            return (
+                "Perdão, senhor, para codificar eu preciso da minha IA "
+                "local, e ela não respondeu — provavelmente o Ollama "
+                "não está instalado ou rodando. Instale em "
+                "ollama.com/download, rode 'ollama pull llama3.2:3b' e "
+                "me peça de novo. Não vou fingir que codifiquei sem ela.")
+        pending["code_proposal"] = proposal
+        _show_preview(proposal.preview_text())
+        answer = proposal.summary()
+        if any("ainda inválida" in note for note in proposal.notes):
+            answer += (" Atenção, senhor: a sintaxe ainda tem problema "
+                       "mesmo após as tentativas de correção; o senhor "
+                       "decide se salva assim mesmo.")
+        return answer
 
     # ------------------------------------------------- correção de código
     fix_target = _extract_after_prefix(text, _FIX_PREFIXES)
@@ -442,6 +608,11 @@ def route_command(
     m365_sharepoint_url: str | None = None,
     backup_dir: str | None = None,
     mind: Mind | None = None,
+    code_dir: str | None = None,
+    coder_enabled: bool | None = None,
+    code_generate_fn=None,
+    code_run_timeout: float | None = None,
+    preview_fn=None,
 ) -> str:
     """Roteia um comando de voz e registra a interação na memória.
 
@@ -474,6 +645,11 @@ def route_command(
             m365_sharepoint_url=m365_sharepoint_url,
             backup_dir=backup_dir,
             mind=mind,
+            code_dir=code_dir,
+            coder_enabled=coder_enabled,
+            code_generate_fn=code_generate_fn,
+            code_run_timeout=code_run_timeout,
+            preview_fn=preview_fn,
         )
         memory.log_interaction(text, response)
         return response
